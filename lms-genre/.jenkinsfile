@@ -1,0 +1,144 @@
+pipeline {
+    agent any
+
+    environment {
+
+        //MAVEN_HOME = '/opt/homebrew' // (MacOS)
+        MAVEN_HOME = '/usr/share/maven' // (Ubuntu)
+
+        GIT_REPO_URL = 'https://github.com/DiogoAlmeidaSilva/1220756_1211634_2Sprint.git'  // Your Git repository URL
+        GIT_BRANCH = 'feat/microservice-lmsGenre'  // Specify the branch to check out
+        CREDENTIALS_ID = 'github_credentials'  // Credentials ID for authentication (configure in Jenkins)
+
+        SERVICE_DIR = 'lms-genre'  // Folder of this microservice inside the repository
+
+        IMAGE_NAME = 'lmsgenre'
+        IMAGE_TAG = 'latest'
+
+        POSTGRES_CONTAINER = 'postgres_in_lms_network'
+        RABBITMQ_CONTAINER = 'rabbitmq_in_lms_network'
+    }
+
+    stages {
+
+        stage('Debug Environment') {
+            steps {
+                sh 'env'
+            }
+        }
+
+        stage('Check Docker') {
+            steps {
+                sh 'docker --version'
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                // Step to clone the Git repository
+                git branch: "${GIT_BRANCH}",
+                    url: "${GIT_REPO_URL}",
+                    credentialsId: "${CREDENTIALS_ID}"
+            }
+        }
+
+        stage('Clean') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    sh "'${MAVEN_HOME}/bin/mvn' -B clean"
+                }
+            }
+        }
+
+        stage('Compile') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    sh "'${MAVEN_HOME}/bin/mvn' -B compile"
+                }
+            }
+        }
+
+        stage('Test') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    // Unit + integration tests (H2 in memory, no broker needed)
+                    sh "'${MAVEN_HOME}/bin/mvn' -B test"
+                }
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: "${SERVICE_DIR}/target/surefire-reports/*.xml"
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    // Tests already ran in the previous stage
+                    sh "'${MAVEN_HOME}/bin/mvn' -B package -DskipTests"
+                }
+            }
+            post {
+                success {
+                    archiveArtifacts artifacts: "${SERVICE_DIR}/target/LMSGenre.jar", fingerprint: true
+                }
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} ."
+                }
+            }
+        }
+
+        stage('Deploy with Docker Compose') {
+            steps {
+                dir("${SERVICE_DIR}") {
+                    sh """
+                        # Shared infrastructure (RabbitMQ + Postgres in lms_network)
+                        if ! docker ps --filter "name=${RABBITMQ_CONTAINER}" --format '{{.Names}}' | grep -q ${RABBITMQ_CONTAINER} \\
+                           || ! docker ps --filter "name=${POSTGRES_CONTAINER}" --format '{{.Names}}' | grep -q ${POSTGRES_CONTAINER}; then
+                          docker compose -f docker-compose-rabbitmq+postgres.yml up -d --wait
+                        else
+                          echo "RabbitMQ and Postgres containers already running."
+                        fi
+
+                        # Database-per-instance: create genres_1 and genres_2 if they do not exist yet
+                        for db in genres_1 genres_2; do
+                          if ! docker exec ${POSTGRES_CONTAINER} psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='\$db'" | grep -q 1; then
+                            docker exec ${POSTGRES_CONTAINER} psql -U postgres -c "CREATE DATABASE \$db"
+                          else
+                            echo "Database \$db already exists."
+                          fi
+                        done
+
+                        docker compose -f docker-compose.yml up -d --force-recreate
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
+        }
+    }
+
+////if containers are to be removed
+//     post {
+//         always {
+//             echo 'Cleaning up...'
+//             dir("${SERVICE_DIR}") {
+//                 sh "docker compose -f docker-compose.yml down || true"
+//             }
+//         }
+//     }
+
+}
