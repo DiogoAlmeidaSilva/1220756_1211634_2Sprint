@@ -1,69 +1,90 @@
 package pt.psoft.g1.psoftg1.configuration;
 
-import org.springframework.amqp.core.*;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
+import org.springframework.amqp.core.DirectExchange;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookRabbitmqController;
-import pt.psoft.g1.psoftg1.bookmanagement.services.BookService;
+import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
+import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
+import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
+import pt.psoft.g1.psoftg1.replication.seed.ReplicaStarter;
+import pt.psoft.g1.psoftg1.replication.seed.SeedClient;
+import pt.psoft.g1.psoftg1.replication.seed.SeedPageReader;
+import pt.psoft.g1.psoftg1.replication.seed.SeedRequestListener;
+import pt.psoft.g1.psoftg1.shared.model.AuthorEvents;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
+
+import java.time.Duration;
 
 @Profile("!test")
 @Configuration
-public  class RabbitmqClientConfig {
+public class RabbitmqClientConfig {
+    private static final int UNUSED_QUEUE_EXPIRATION_MS = (int) Duration.ofDays(7).toMillis();
+    private static final int SEED_REQUEST_TTL_MS = (int) Duration.ofSeconds(15).toMillis();
 
     @Bean
     public DirectExchange direct() {
-        return new DirectExchange("LMS.books");
+        return new DirectExchange(BookEvents.EXCHANGE);
     }
 
-    private static class ReceiverConfig {
+    @Bean
+    public Queue replicaQueue(ReplicaIdentity replica) {
+        final String name = BookEvents.EXCHANGE + ".replica." + replica.getId();
+        return QueueBuilder.durable(name).deadLetterExchange("").deadLetterRoutingKey(name + ".dlq")
+                .singleActiveConsumer().expires(UNUSED_QUEUE_EXPIRATION_MS).build();
+    }
 
-        @Bean(name = "autoDeleteQueue_Book_Created")
-        public Queue autoDeleteQueue_Book_Created() {
+    @Bean
+    public Queue replicaDeadLetterQueue(Queue replicaQueue) {
+        return QueueBuilder.durable(replicaQueue.getName() + ".dlq").expires(UNUSED_QUEUE_EXPIRATION_MS).build();
+    }
 
-            System.out.println("autoDeleteQueue_Book_Created created!");
-            return new AnonymousQueue();
-        }
+    @Bean
+    public Queue seedQueue() {
+        return QueueBuilder.durable(BookEvents.EXCHANGE + ".seed").ttl(SEED_REQUEST_TTL_MS).build();
+    }
 
-        @Bean
-        public Queue autoDeleteQueue_Book_Updated() {
-            return new AnonymousQueue();
-        }
+    @Bean
+    public Declarables replicaBindings(DirectExchange direct, Queue replicaQueue) {
+        return new Declarables(BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_CREATED),
+                BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_UPDATED),
+                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_CREATED),
+                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_UPDATED));
+    }
 
-        @Bean
-        public Queue autoDeleteQueue_Book_Deleted() {
-            return new AnonymousQueue();
-        }
+    @Bean
+    public QueueBarrier queueBarrier(RabbitTemplate rabbitTemplate, Queue replicaQueue) {
+        return new QueueBarrier(rabbitTemplate, replicaQueue);
+    }
 
-        @Bean
-        public Binding binding1(DirectExchange direct,
-                                @Qualifier("autoDeleteQueue_Book_Created") Queue autoDeleteQueue_Book_Created) {
-            return BindingBuilder.bind(autoDeleteQueue_Book_Created)
-                    .to(direct)
-                    .with(BookEvents.BOOK_CREATED);
-        }
+    @Bean
+    public BookRabbitmqController bookRabbitmqController(CatalogReplicationService replicationService,
+            QueueBarrier barrier) {
+        return new BookRabbitmqController(replicationService, barrier);
+    }
 
-        @Bean
-        public Binding binding2(DirectExchange direct,
-                                Queue autoDeleteQueue_Book_Updated) {
-            return BindingBuilder.bind(autoDeleteQueue_Book_Updated)
-                    .to(direct)
-                    .with(BookEvents.BOOK_UPDATED);
-        }
+    @Bean
+    public SeedRequestListener seedRequestListener(SeedPageReader pageReader, QueueBarrier barrier) {
+        return new SeedRequestListener(pageReader, barrier);
+    }
 
-        @Bean
-        public Binding binding3(DirectExchange direct,
-                                Queue autoDeleteQueue_Book_Deleted) {
-            return BindingBuilder.bind(autoDeleteQueue_Book_Deleted)
-                    .to(direct)
-                    .with(BookEvents.BOOK_DELETED);
-        }
+    @Bean
+    public SeedClient seedClient(RabbitTemplate rabbitTemplate, AmqpAdmin amqpAdmin, Queue seedQueue,
+            ReplicaIdentity replica, CatalogReplicationService replicationService) {
+        return new SeedClient(rabbitTemplate, amqpAdmin, seedQueue, replica, replicationService);
+    }
 
-        @Bean
-        public BookRabbitmqController receiver(BookService bookService, @Qualifier("autoDeleteQueue_Book_Created") Queue autoDeleteQueue_Book_Created) {
-            return new BookRabbitmqController(bookService);
-        }
+    @Bean
+    public ReplicaStarter replicaStarter(SeedClient seedClient, ReplicaIdentity replica,
+            RabbitListenerEndpointRegistry listeners) {
+        return new ReplicaStarter(seedClient, replica, listeners);
     }
 }

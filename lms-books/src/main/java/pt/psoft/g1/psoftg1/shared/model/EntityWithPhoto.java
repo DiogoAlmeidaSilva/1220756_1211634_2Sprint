@@ -9,6 +9,7 @@ import lombok.Getter;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Objects;
 
 @Getter
 @MappedSuperclass
@@ -22,6 +23,12 @@ public abstract class EntityWithPhoto {
     // will contain all the logic to set the photo
     public void setPhoto(String photoUri) {
         this.setPhotoInternal(photoUri);
+    }
+
+    protected void replacePhoto(String photoURI) {
+        final String current = photo == null ? null : photo.getPhotoFile();
+        if (!Objects.equals(current, photoURI))
+            setPhotoInternal(photoURI);
     }
 
     protected void setPhotoInternal(String photoURI) {

@@ -7,7 +7,5 @@ public interface BookEventsPublisher {
 
     BookViewAMQP sendBookCreated(Book book);
 
-    BookViewAMQP sendBookUpdated(Book book, Long currentVersion);
-
-    BookViewAMQP sendBookDeleted(Book book, Long currentVersion);
+    BookViewAMQP sendBookUpdated(Book book);
 }

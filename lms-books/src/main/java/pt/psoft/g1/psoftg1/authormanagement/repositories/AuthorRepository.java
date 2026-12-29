@@ -16,7 +16,13 @@ public interface AuthorRepository {
 
     List<Author> searchByNameName(String name);
 
+    List<Author> findAllAfter(Long authorNumber, Pageable limit);
+
     Author save(Author author);
+
+    Author saveAndFlush(Author author);
+
+    void overwriteVersion(Long authorNumber, Long version);
 
     Iterable<Author> findAll();
 

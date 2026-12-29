@@ -3,11 +3,13 @@ package pt.psoft.g1.psoftg1.bookmanagement.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.StaleObjectStateException;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
 import pt.psoft.g1.psoftg1.bookmanagement.services.UpdateBookRequest;
 import pt.psoft.g1.psoftg1.exceptions.ConflictException;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
+import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 import pt.psoft.g1.psoftg1.shared.model.EntityWithPhoto;
 
 import java.util.ArrayList;
@@ -45,6 +47,11 @@ public class Book extends EntityWithPhoto {
     @Embedded
     Description description;
 
+    @Embedded
+    @Getter
+    @Setter
+    private ChangeStamp changeStamp;
+
     private void setTitle(String title) {
         this.title = new Title(title);
     }
@@ -66,7 +73,7 @@ public class Book extends EntityWithPhoto {
     }
 
     public String getDescription() {
-        return this.description.toString();
+        return this.description == null ? null : this.description.toString();
     }
 
     public Book(String isbn, String title, String description, Genre genre, List<Author> authors, String photoURI) {
@@ -96,6 +103,14 @@ public class Book extends EntityWithPhoto {
         }
 
         setPhotoInternal(null);
+    }
+
+    public void replaceContent(String title, String description, String photoURI, Genre genre, List<Author> authors) {
+        setTitle(title);
+        setDescription(description);
+        setGenre(genre);
+        setAuthors(authors);
+        replacePhoto(photoURI);
     }
 
     public void applyPatch(final Long desiredVersion,

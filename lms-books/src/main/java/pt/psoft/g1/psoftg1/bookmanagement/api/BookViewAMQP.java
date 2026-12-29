@@ -1,5 +1,7 @@
 package pt.psoft.g1.psoftg1.bookmanagement.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import pt.psoft.g1.psoftg1.replication.PhotoAMQP;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -11,6 +13,7 @@ import java.util.Map;
 @Data
 @Schema(description = "A Book form AMQP communication")
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class BookViewAMQP {
     @NotNull
     private String isbn;
@@ -26,6 +29,12 @@ public class BookViewAMQP {
 
     @NotNull
     private String genre;
+
+    private PhotoAMQP photo;
+
+    private Long modifiedAt;
+
+    private String modifiedBy;
 
     @NotNull
     private Long version;

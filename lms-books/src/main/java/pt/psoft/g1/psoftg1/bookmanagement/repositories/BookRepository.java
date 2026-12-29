@@ -30,7 +30,13 @@ public interface BookRepository {
 
     List<Book> searchBooks(pt.psoft.g1.psoftg1.shared.services.Page page, SearchBooksQuery query);
 
+    List<Book> findAllAfter(String isbn, Pageable limit);
+
     Book save(Book book);
+
+    Book saveAndFlush(Book book);
+
+    void overwriteVersion(String isbn, Long version);
 
     void delete(Book book);
 }

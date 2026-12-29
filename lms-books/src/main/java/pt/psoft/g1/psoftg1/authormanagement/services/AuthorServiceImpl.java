@@ -4,13 +4,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pt.psoft.g1.psoftg1.authormanagement.api.AuthorLendingView;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
+import pt.psoft.g1.psoftg1.authormanagement.publishers.AuthorEventsPublisher;
 import pt.psoft.g1.psoftg1.authormanagement.repositories.AuthorRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import pt.psoft.g1.psoftg1.exceptions.NotFoundException;
+import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.shared.repositories.PhotoRepository;
 
 import java.util.List;
@@ -23,6 +26,8 @@ public class AuthorServiceImpl implements AuthorService {
     private final BookRepository bookRepository;
     private final AuthorMapper mapper;
     private final PhotoRepository photoRepository;
+    private final AuthorEventsPublisher authorEventsPublisher;
+    private final ReplicaIdentity replica;
 
     @Override
     public Iterable<Author> findAll() {
@@ -40,6 +45,7 @@ public class AuthorServiceImpl implements AuthorService {
     }
 
     @Override
+    @Transactional
     public Author create(final CreateAuthorRequest resource) {
         /*
          * Since photos can be null (no photo uploaded) that means the URI can be null as well. To avoid the client
@@ -57,10 +63,14 @@ public class AuthorServiceImpl implements AuthorService {
             resource.setPhotoURI(null);
         }
         final Author author = mapper.create(resource);
-        return authorRepository.save(author);
+        author.setChangeStamp(replica.newChangeStamp());
+        final Author savedAuthor = authorRepository.save(author);
+        authorEventsPublisher.sendAuthorCreated(savedAuthor);
+        return savedAuthor;
     }
 
     @Override
+    @Transactional
     public Author partialUpdate(final Long authorNumber, final UpdateAuthorRequest request, final long desiredVersion) {
         // first let's check if the object exists so we don't create a new object with
         // save
@@ -88,7 +98,10 @@ public class AuthorServiceImpl implements AuthorService {
         // in the meantime some other user might have changed this object on the
         // database, so concurrency control will still be applied when we try to save
         // this updated object
-        return authorRepository.save(author);
+        author.setChangeStamp(replica.newChangeStamp());
+        final Author savedAuthor = authorRepository.saveAndFlush(author);
+        authorEventsPublisher.sendAuthorUpdated(savedAuthor);
+        return savedAuthor;
     }
 
     @Override
@@ -102,15 +115,18 @@ public class AuthorServiceImpl implements AuthorService {
     }
 
     @Override
+    @Transactional
     public Optional<Author> removeAuthorPhoto(Long authorNumber, long desiredVersion) {
         Author author = authorRepository.findByAuthorNumber(authorNumber)
                 .orElseThrow(() -> new NotFoundException("Cannot find reader"));
 
         String photoFile = author.getPhoto().getPhotoFile();
         author.removePhoto(desiredVersion);
-        Optional<Author> updatedAuthor = Optional.of(authorRepository.save(author));
+        author.setChangeStamp(replica.newChangeStamp());
+        final Author savedAuthor = authorRepository.saveAndFlush(author);
         photoRepository.deleteByPhotoFile(photoFile);
-        return updatedAuthor;
+        authorEventsPublisher.sendAuthorUpdated(savedAuthor);
+        return Optional.of(savedAuthor);
     }
 
 }
