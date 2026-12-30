@@ -21,10 +21,10 @@ public abstract class LendingViewMapper extends MapperInterface {
     @Mapping(target = "lendingNumber", source = "lendingNumber")
     @Mapping(target = "bookTitle", source = "book.title")
     @Mapping(target = "fineValueInCents", expression = "java(lending.getFineValueInCents().orElse(null))")
-    @Mapping(target = "_links.self", source = ".", qualifiedByName = "lendingLink")
-    @Mapping(target = "_links.book", source = "book", qualifiedByName = "bookLink")
+    @Mapping(target = "_links.self", source = "lendingNumber", qualifiedByName = "lendingLink")
+    @Mapping(target = "_links.book", source = "book.isbn", qualifiedByName = "bookLink")
     @Mapping(target = "returnedDate", source = "returnedDate")
-    @Mapping(target = "_links.reader", source = "readerDetails", qualifiedByName = "readerLink")
+    @Mapping(target = "_links.reader", source = "readerDetails.readerNumber", qualifiedByName = "readerLink")
     public abstract LendingView toLendingView(Lending lending);
 
     public abstract List<LendingView> toLendingView(List<Lending> lendings);

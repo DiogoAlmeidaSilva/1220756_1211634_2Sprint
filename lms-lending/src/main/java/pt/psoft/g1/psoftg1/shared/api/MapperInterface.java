@@ -41,4 +41,18 @@ public abstract class MapperInterface {
         bookLink.put("href", bookUri);
         return bookLink;
     }
+
+    @Named(value = "readerLink")
+    protected Map<String, String> mapReaderLink(String readerNumber) {
+        return link("/api/readers/" + readerNumber);
+    }
+
+    @Named(value = "lendingLink")
+    protected Map<String, String> mapLendingLink(String lendingNumber) {
+        return link("/api/lendings/" + lendingNumber);
+    }
+
+    private static Map<String, String> link(String path) {
+        return Map.of("href", ServletUriComponentsBuilder.fromCurrentContextPath().path(path).toUriString());
+    }
 }

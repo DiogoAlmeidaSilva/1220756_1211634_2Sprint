@@ -20,16 +20,13 @@ import pt.psoft.g1.psoftg1.lendingmanagement.services.CreateLendingRequest;
 import pt.psoft.g1.psoftg1.lendingmanagement.services.LendingService;
 import pt.psoft.g1.psoftg1.lendingmanagement.services.SearchLendingQuery;
 import pt.psoft.g1.psoftg1.lendingmanagement.services.SetLendingReturnedRequest;
-import pt.psoft.g1.psoftg1.readermanagement.api.ReaderLendingsAvgPerMonthView;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
-import pt.psoft.g1.psoftg1.readermanagement.services.ReaderService;
+import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 import pt.psoft.g1.psoftg1.shared.api.ListResponse;
 import pt.psoft.g1.psoftg1.shared.services.ConcurrencyService;
 import pt.psoft.g1.psoftg1.shared.services.Page;
 import pt.psoft.g1.psoftg1.shared.services.SearchRequest;
-import pt.psoft.g1.psoftg1.usermanagement.model.Librarian;
-import pt.psoft.g1.psoftg1.usermanagement.model.User;
-import pt.psoft.g1.psoftg1.usermanagement.services.UserService;
+import pt.psoft.g1.psoftg1.usermanagement.services.AuthenticatedUserService;
 
 import java.util.List;
 import java.util.Objects;
@@ -40,8 +37,8 @@ import java.util.Objects;
 @RequestMapping("/api/lendings")
 public class LendingController {
     private final LendingService lendingService;
-    private final ReaderService readerService;
-    private final UserService userService;
+    private final ReaderRepository readerRepository;
+    private final AuthenticatedUserService authenticatedUserService;
     private final ConcurrencyService concurrencyService;
 
     private final LendingViewMapper lendingViewMapper;
@@ -72,18 +69,15 @@ public class LendingController {
                 final Integer year,
             @PathVariable("seq")
                 @Parameter(description = "The sequencial of the Lending to find")
-                final Integer seq) {
+                final Long seq) {
 
         String ln = year + "/" + seq;
         final var lending = lendingService.findByLendingNumber(ln)
                 .orElseThrow(() -> new NotFoundException(Lending.class, ln));
 
-        User loggedUser = userService.getAuthenticatedUser(authentication);
-
         //if Librarian is logged in, skip ahead
-        if (!(loggedUser instanceof Librarian)) {
-            final var loggedReaderDetails = readerService.findByUsername(loggedUser.getUsername())
-                    .orElseThrow(() -> new NotFoundException(ReaderDetails.class, loggedUser.getUsername()));
+        if (!authenticatedUserService.isLibrarian(authentication)) {
+            final var loggedReaderDetails = getLoggedReader(authentication);
 
             //if logged Reader matches the one associated with the lending, skip ahead
             if (!Objects.equals(loggedReaderDetails.getReaderNumber(), lending.getReaderDetails().getReaderNumber())) {
@@ -109,7 +103,7 @@ public class LendingController {
                 final Integer year,
             @PathVariable("seq")
                 @Parameter(description = "The sequential component of the Lending to find")
-                final Integer seq,
+                final Long seq,
             @Valid @RequestBody final SetLendingReturnedRequest resource) {
         final String ifMatchValue = request.getHeader(ConcurrencyService.IF_MATCH);
         if (ifMatchValue == null || ifMatchValue.isEmpty() || ifMatchValue.equals("null")) {
@@ -120,10 +114,7 @@ public class LendingController {
         final var maybeLending = lendingService.findByLendingNumber(ln)
                 .orElseThrow(() -> new NotFoundException(Lending.class, ln));
 
-        User loggedUser = userService.getAuthenticatedUser(authentication);
-
-        final var loggedReaderDetails = readerService.findByUsername(loggedUser.getUsername())
-                .orElseThrow(() -> new NotFoundException(ReaderDetails.class, loggedUser.getUsername()));
+        final var loggedReaderDetails = getLoggedReader(authentication);
 
         //if logged Reader matches the one associated with the lending, skip ahead
         if (!Objects.equals(loggedReaderDetails.getReaderNumber(), maybeLending.getReaderDetails().getReaderNumber())) {
@@ -159,6 +150,12 @@ public class LendingController {
             @RequestBody final SearchRequest<SearchLendingQuery> request) {
         final var readerList = lendingService.searchLendings(request.getPage(), request.getQuery());
         return new ListResponse<>(lendingViewMapper.toLendingView(readerList));
+    }
+
+    private ReaderDetails getLoggedReader(Authentication authentication) {
+        final String username = authenticatedUserService.getUsername(authentication);
+        return readerRepository.findByUsername(username)
+                .orElseThrow(() -> new NotFoundException(ReaderDetails.class, username));
     }
 
 /*    @Operation(summary = "Get list monthly average lendings per reader")

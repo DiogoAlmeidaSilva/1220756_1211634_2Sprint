@@ -1,0 +1,69 @@
+# Needs the lms_network network and the RabbitMQ container from
+# ../lms-books/docker-compose-rabbitmq+postgres.yml. Each replica has its own database.
+
+x-lending: &lending
+    image: lmslending:latest
+    build: .
+    networks:
+        - lms_network
+
+x-lending-env: &lending-env
+    SPRING_PROFILES_ACTIVE: bootstrap
+    SPRING_DATASOURCE_USERNAME: root
+    SPRING_DATASOURCE_PASSWORD: password
+    SPRING_RABBITMQ_HOST: rabbitmq_in_lms_network
+
+x-lending-db: &lending-db
+    image: mysql:8.0
+    environment:
+        MYSQL_ROOT_PASSWORD: password
+        MYSQL_DATABASE: lendings
+    networks:
+        - lms_network
+    healthcheck:
+        test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ppassword" ]
+        interval: 5s
+        retries: 24
+
+services:
+    lmslending_1:
+        <<: *lending
+        container_name: lending1_in_lms_network
+        ports:
+            - "8091:8080"
+        environment:
+            <<: *lending-env
+            SPRING_DATASOURCE_URL: jdbc:mysql://lmslending_mysql_1:3306/lendings
+        depends_on:
+            lmslending_mysql_1:
+                condition: service_healthy
+
+    lmslending_2:
+        <<: *lending
+        container_name: lending2_in_lms_network
+        ports:
+            - "8092:8080"
+        environment:
+            <<: *lending-env
+            SPRING_DATASOURCE_URL: jdbc:mysql://lmslending_mysql_2:3306/lendings
+        depends_on:
+            lmslending_mysql_2:
+                condition: service_healthy
+
+    lmslending_mysql_1:
+        <<: *lending-db
+        volumes:
+            - "lending_mysql_1:/var/lib/mysql"
+
+    lmslending_mysql_2:
+        <<: *lending-db
+        volumes:
+            - "lending_mysql_2:/var/lib/mysql"
+
+networks:
+    lms_network:
+        external: true
+
+volumes:
+    lending_mysql_1:
+    lending_mysql_2:

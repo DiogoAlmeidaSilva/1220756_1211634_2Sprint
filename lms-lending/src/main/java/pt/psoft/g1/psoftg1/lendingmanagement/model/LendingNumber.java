@@ -34,7 +34,7 @@ public class LendingNumber implements Serializable {
      * @param   year        Year component of the {@code LendingNumber}
      * @param   sequential  Sequential component of the {@code LendingNumber}
      * */
-    public LendingNumber(int year, int sequential) {
+    public LendingNumber(int year, long sequential) {
         if(year < 1970 || LocalDate.now().getYear() < year)
             throw new IllegalArgumentException("Invalid year component");
         if(sequential < 0)
@@ -52,10 +52,11 @@ public class LendingNumber implements Serializable {
         if(lendingNumber == null)
             throw new IllegalArgumentException("Lending number cannot be null");
 
-        int year, sequential;
+        int year;
+        long sequential;
         try {
             year        = Integer.parseInt(lendingNumber, 0, 4, 10);
-            sequential  = Integer.parseInt(lendingNumber, 5, lendingNumber.length(), 10);
+            sequential  = Long.parseLong(lendingNumber, 5, lendingNumber.length(), 10);
             if(lendingNumber.charAt(4) != '/')
                 throw new IllegalArgumentException("Lending number has wrong format. It should be \"{year}/{sequential}\"");
         }catch (NumberFormatException | IndexOutOfBoundsException e){
@@ -67,11 +68,11 @@ public class LendingNumber implements Serializable {
     /**
      * Constructs a new {@code LendingNumber} object based on a given sequential number.
      * <p>
-     * The {@code sequential} value should be retrieved from the count of lendings made in the current year.
+     * The {@code sequential} value must be unique between replicas, see {@link LendingNumberGenerator}.
      * The {@code year} value is automatically set with {@code LocalDate.now().getYear()}.
      * @param sequential Sequential component of the {@code LendingNumber}
      * */
-    public  LendingNumber(int sequential) {
+    public  LendingNumber(long sequential) {
         if(sequential < 0)
             throw new IllegalArgumentException("Sequencial component cannot be negative");
         this.lendingNumber = LocalDate.now().getYear() + "/" + sequential;

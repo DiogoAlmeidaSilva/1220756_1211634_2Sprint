@@ -1,30 +1,25 @@
 package pt.psoft.g1.psoftg1.lendingmanagement.infrastructure.repositories.impl;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.Tuple;
 import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.util.StringUtils;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
-import pt.psoft.g1.psoftg1.genremanagement.services.GenreLendingsDTO;
-import pt.psoft.g1.psoftg1.genremanagement.services.GenreLendingsPerMonthDTO;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.Lending;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingRepository;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
-import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAverageDto;
-import pt.psoft.g1.psoftg1.readermanagement.services.ReaderLendingsAvgPerMonthDto;
 import pt.psoft.g1.psoftg1.shared.services.Page;
-import pt.psoft.g1.psoftg1.usermanagement.model.User;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 
-public interface SpringDataLendingRepository extends LendingRepository, LendingRepoCustom, CrudRepository<Lending, Long> {
+public interface SpringDataLendingRepository extends LendingRepository, LendingRepoCustom, JpaRepository<Lending, Long> {
     @Override
     @Query("SELECT l " +
             "FROM Lending l " +
@@ -38,40 +33,39 @@ public interface SpringDataLendingRepository extends LendingRepository, LendingR
             "FROM Lending l " +
             "JOIN Book b ON l.book.pk = b.pk " +
             "JOIN ReaderDetails r ON l.readerDetails.pk = r.pk " +
-            "WHERE b.isbn.isbn = :isbn " +
-            "AND r.readerNumber.readerNumber = :readerNumber ")
+            "WHERE b.isbn = :isbn " +
+            "AND r.readerNumber = :readerNumber ")
     List<Lending> listByReaderNumberAndIsbn(String readerNumber, String isbn);
-
-    @Override
-    @Query("SELECT COUNT (l) " +
-            "FROM Lending l " +
-            "WHERE YEAR(l.startDate) = YEAR(CURRENT_DATE)")
-    int getCountFromCurrentYear();
 
     @Override
     @Query("SELECT l " +
             "FROM Lending l " +
                 "JOIN ReaderDetails r ON l.readerDetails.pk = r.pk " +
-            "WHERE r.readerNumber.readerNumber = :readerNumber " +
+            "WHERE r.readerNumber = :readerNumber " +
                 "AND l.returnedDate IS NULL")
     List<Lending> listOutstandingByReaderNumber(@Param("readerNumber") String readerNumber);
 
     @Override
-    @Query(value =
-            "SELECT AVG(DATEDIFF(day, l.start_date, l.returned_date)) " +
-            "FROM Lending l"
-            , nativeQuery = true)
+    @Query("SELECT AVG((l.returnedDate - l.startDate) BY DAY) " +
+            "FROM Lending l " +
+            "WHERE l.returnedDate IS NOT NULL")
     Double getAverageDuration();
 
     @Override
-    @Query(value =
-            "SELECT AVG(DATEDIFF(day, l.start_date, l.returned_date)) " +
-                    "FROM Lending l " +
-                    "JOIN BOOK b ON l.BOOK_PK = b.PK " +
-                    "WHERE b.ISBN = :isbn"
-            , nativeQuery = true)
+    @Query("SELECT AVG((l.returnedDate - l.startDate) BY DAY) " +
+            "FROM Lending l " +
+            "WHERE l.returnedDate IS NOT NULL AND l.book.isbn = :isbn")
     Double getAvgLendingDurationByIsbn(@Param("isbn") String isbn);
 
+    @Override
+    @Query("SELECT l FROM Lending l WHERE l.lendingNumber.lendingNumber > :lendingNumber " +
+            "ORDER BY l.lendingNumber.lendingNumber")
+    List<Lending> findAllAfter(@Param("lendingNumber") String lendingNumber, Pageable limit);
+
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Lending l SET l.version = :version WHERE l.lendingNumber.lendingNumber = :lendingNumber")
+    void overwriteVersion(@Param("lendingNumber") String lendingNumber, @Param("version") Long version);
 
 }
 
@@ -124,9 +118,9 @@ class LendingRepoCustomImpl implements LendingRepoCustom {
         final List<Predicate> where = new ArrayList<>();
 
         if (StringUtils.hasText(readerNumber))
-            where.add(cb.like(readerDetailsJoin.get("readerNumber").get("readerNumber"), readerNumber));
+            where.add(cb.like(readerDetailsJoin.get("readerNumber"), readerNumber));
         if (StringUtils.hasText(isbn))
-            where.add(cb.like(bookJoin.get("isbn").get("isbn"), isbn));
+            where.add(cb.like(bookJoin.get("isbn"), isbn));
         if (returned != null){
             if(returned){
                 where.add(cb.isNotNull(lendingRoot.get("returnedDate")));

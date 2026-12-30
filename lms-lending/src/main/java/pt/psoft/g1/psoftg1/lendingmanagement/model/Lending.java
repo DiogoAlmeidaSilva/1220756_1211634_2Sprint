@@ -5,9 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.StaleObjectStateException;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
+import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -106,6 +108,7 @@ public class Lending {
      * */
     @Size(min = 0, max = 1024)
     @Column(length = 1024)
+    @Getter
     private String commentary = null;
 
     @Transient
@@ -117,6 +120,10 @@ public class Lending {
     @Getter
     private int fineValuePerDayInCents;
 
+    @Embedded
+    @Getter
+    @Setter
+    private ChangeStamp changeStamp;
 
     /**
      * Constructs a new {@code Lending} object to be persisted in the database.
@@ -126,17 +133,16 @@ public class Lending {
      *
      * @param       book {@code Book} object, which should be retrieved from the database.
      * @param       readerDetails {@code Reader} object, which should be retrieved from the database.
-     * @param       seq sequential number, which should be obtained from the year's count on the database.
      * @throws      NullPointerException if any of the arguments is {@code null}
      * */
-    public Lending(Book book, ReaderDetails readerDetails, int seq, int lendingDuration, int fineValuePerDayInCents){
+    public Lending(Book book, ReaderDetails readerDetails, int lendingDuration, int fineValuePerDayInCents){
         try {
             this.book = Objects.requireNonNull(book);
             this.readerDetails = Objects.requireNonNull(readerDetails);
         }catch (NullPointerException e){
             throw new IllegalArgumentException("Null objects passed to lending");
         }
-        this.lendingNumber = new LendingNumber(seq);
+        this.lendingNumber = new LendingNumber(LendingNumberGenerator.generate());
         this.startDate = LocalDate.now();
         this.limitDate = LocalDate.now().plusDays(lendingDuration);
         this.returnedDate = null;
@@ -167,6 +173,29 @@ public class Lending {
             this.commentary = commentary;
 
         this.returnedDate = LocalDate.now();
+    }
+
+    /**
+     * Creates the copy of a lending registered by another replica.
+     */
+    public static Lending withNumber(String lendingNumber, Book book, ReaderDetails readerDetails,
+                                     LocalDate startDate, LocalDate limitDate, int fineValuePerDayInCents) {
+        final Lending lending = new Lending();
+        lending.lendingNumber = new LendingNumber(lendingNumber);
+        lending.book = book;
+        lending.readerDetails = readerDetails;
+        lending.startDate = startDate;
+        lending.limitDate = limitDate;
+        lending.fineValuePerDayInCents = fineValuePerDayInCents;
+        return lending;
+    }
+
+    /**
+     * Replaces the return data with the one received from another replica.
+     */
+    public void replaceReturn(LocalDate returnedDate, String commentary) {
+        this.returnedDate = returnedDate;
+        this.commentary = commentary;
     }
 
     /**

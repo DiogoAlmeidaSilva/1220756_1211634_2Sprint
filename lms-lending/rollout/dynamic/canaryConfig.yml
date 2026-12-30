@@ -1,0 +1,15 @@
+http:
+  services:
+    lmslending_split:
+      weighted:
+        services:
+          - name: lmslending_blue@swarm
+            weight: 20
+          - name: lmslending_green@swarm
+            weight: 80
+
+  routers:
+    lmslending_router:
+      entryPoints: ["lending"]
+      rule: "PathPrefix(`/`)"
+      service: lmslending_split

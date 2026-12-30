@@ -44,6 +44,11 @@ public class Fine {
         this.lending = Objects.requireNonNull(lending);
     }
 
+    /**Updates the value after another replica changed the return date of the lending.*/
+    public void recalculate() {
+        centsValue = fineValuePerDayInCents * lending.getDaysDelayed();
+    }
+
     /**Protected empty constructor for ORM only.*/
     protected Fine() {}
 }

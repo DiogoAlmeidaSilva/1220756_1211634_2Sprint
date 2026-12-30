@@ -4,14 +4,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import pt.psoft.g1.psoftg1.exceptions.LendingForbiddenException;
 import pt.psoft.g1.psoftg1.exceptions.NotFoundException;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.Fine;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.Lending;
+import pt.psoft.g1.psoftg1.lendingmanagement.publishers.LendingEventsPublisher;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.FineRepository;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingRepository;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
+import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.shared.services.Page;
 
 import java.time.LocalDate;
@@ -28,6 +31,8 @@ public class LendingServiceImpl implements LendingService{
     private final FineRepository fineRepository;
     private final BookRepository bookRepository;
     private final ReaderRepository readerRepository;
+    private final LendingEventsPublisher lendingEventsPublisher;
+    private final ReplicaIdentity replica;
 
     @Value("${lendingDurationInDays}")
     private int lendingDurationInDays;
@@ -56,6 +61,7 @@ public class LendingServiceImpl implements LendingService{
     }
 
     @Override
+    @Transactional
     public Lending create(final CreateLendingRequest resource) {
         int count = 0;
 
@@ -76,32 +82,38 @@ public class LendingServiceImpl implements LendingService{
                 .orElseThrow(() -> new NotFoundException("Book not found"));
         final var r = readerRepository.findByReaderNumber(resource.getReaderNumber())
                 .orElseThrow(() -> new NotFoundException("Reader not found"));
-        int seq = lendingRepository.getCountFromCurrentYear()+1;
-        final Lending l = new Lending(b,r,seq, lendingDurationInDays, fineValuePerDayInCents );
+        final Lending l = new Lending(b, r, lendingDurationInDays, fineValuePerDayInCents);
+        l.setChangeStamp(replica.newChangeStamp());
 
-        return lendingRepository.save(l);
+        final Lending savedLending = lendingRepository.saveAndFlush(l);
+        lendingEventsPublisher.sendLendingCreated(savedLending);
+        return savedLending;
     }
 
     @Override
+    @Transactional
     public Lending setReturned(final String lendingNumber, final SetLendingReturnedRequest resource, final long desiredVersion) {
 
         var lending = lendingRepository.findByLendingNumber(lendingNumber)
                 .orElseThrow(() -> new NotFoundException("Cannot update lending with this lending number"));
 
         lending.setReturned(desiredVersion, resource.getCommentary());
+        lending.setChangeStamp(replica.newChangeStamp());
 
         if(lending.getDaysDelayed() > 0){
             final var fine = new Fine(lending);
             fineRepository.save(fine);
         }
 
-        return lendingRepository.save(lending);
+        final Lending returnedLending = lendingRepository.saveAndFlush(lending);
+        lendingEventsPublisher.sendLendingReturned(returnedLending);
+        return returnedLending;
     }
 
     @Override
     public Double getAverageDuration(){
         Double avg = lendingRepository.getAverageDuration();
-        return Double.valueOf(String.format(Locale.US,"%.1f", avg));
+        return avg == null ? 0.0 : Double.valueOf(String.format(Locale.US,"%.1f", avg));
     }
 
     @Override
@@ -115,7 +127,7 @@ public class LendingServiceImpl implements LendingService{
     @Override
     public Double getAvgLendingDurationByIsbn(String isbn){
         Double avg = lendingRepository.getAvgLendingDurationByIsbn(isbn);
-        return Double.valueOf(String.format(Locale.US,"%.1f", avg));
+        return avg == null ? 0.0 : Double.valueOf(String.format(Locale.US,"%.1f", avg));
     }
 
     @Override

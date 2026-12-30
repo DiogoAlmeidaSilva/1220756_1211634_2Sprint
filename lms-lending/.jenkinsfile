@@ -1,0 +1,71 @@
+// Pipeline script path in the Jenkins job: lms-lending/.jenkinsfile
+pipeline {
+    agent any
+
+    environment {
+        //MAVEN_HOME = '/opt/homebrew' // (MacOS)
+        MAVEN_HOME = '/usr/share/maven' // (Ubuntu)
+
+        IMAGE_NAME = 'lmslending'
+        IMAGE_TAG = 'latest'
+    }
+
+    stages {
+
+        stage('Check Docker') {
+            steps {
+                sh 'docker --version'
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build, Test and Verify Contracts') {
+            steps {
+                dir('lms-lending') {
+                    sh '${MAVEN_HOME}/bin/mvn -B clean verify -DskipITs=false'
+                }
+            }
+            post {
+                always {
+                    junit 'lms-lending/target/surefire-reports/*.xml, lms-lending/target/failsafe-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                dir('lms-lending') {
+                    sh 'docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .'
+                }
+            }
+        }
+
+        stage('Deploy with Docker Compose') {
+            steps {
+                sh '''
+                    if docker ps --format '{{.Names}}' | grep -qx rabbitmq_in_lms_network; then
+                      echo "RabbitMQ container already running."
+                    else
+                      docker compose -f lms-books/docker-compose-rabbitmq+postgres.yml up -d rabbitmq_in_lms_network
+                    fi
+
+                    docker compose -f lms-lending/docker-compose.yml up -d --no-build --force-recreate
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
+        }
+    }
+}
