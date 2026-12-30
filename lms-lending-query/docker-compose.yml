@@ -1,0 +1,61 @@
+# Needs the lms_network network and the RabbitMQ container from
+# ../lms-books/docker-compose-rabbitmq+postgres.yml. Each instance has its own database and queue.
+
+x-lending-query: &lending-query
+    image: lmslendingquery:latest
+    build: .
+    networks:
+        - lms_network
+
+x-lending-query-db: &lending-query-db
+    image: mysql:8.0
+    environment:
+        MYSQL_ROOT_PASSWORD: password
+        MYSQL_DATABASE: lendings_query
+    networks:
+        - lms_network
+    healthcheck:
+        test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-ppassword" ]
+        interval: 5s
+        retries: 24
+
+services:
+    lmslending_query_1:
+        <<: *lending-query
+        container_name: lending_query1_in_lms_network
+        ports:
+            - "8095:8080"
+        environment:
+            SPRING_PROFILES_ACTIVE: instance1
+        depends_on:
+            lmslending_query_mysql_1:
+                condition: service_healthy
+
+    lmslending_query_2:
+        <<: *lending-query
+        container_name: lending_query2_in_lms_network
+        ports:
+            - "8096:8080"
+        environment:
+            SPRING_PROFILES_ACTIVE: instance2
+        depends_on:
+            lmslending_query_mysql_2:
+                condition: service_healthy
+
+    lmslending_query_mysql_1:
+        <<: *lending-query-db
+        volumes:
+            - "lending_query_mysql_1:/var/lib/mysql"
+
+    lmslending_query_mysql_2:
+        <<: *lending-query-db
+        volumes:
+            - "lending_query_mysql_2:/var/lib/mysql"
+
+networks:
+    lms_network:
+        external: true
+
+volumes:
+    lending_query_mysql_1:
+    lending_query_mysql_2:

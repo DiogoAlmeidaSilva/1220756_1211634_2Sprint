@@ -1,0 +1,35 @@
+# Run from this folder: docker stack deploy -c traefik.yml lending_traefik
+#
+# The lendings have their own Traefik, so they can be deployed without touching lms-books. The label constraint
+# hides the services of lms-books, and the "lending" entry point hides these routes from its Traefik.
+
+services:
+  traefik:
+    image: traefik:v3.1.0
+    command:
+      - "--providers.swarm=true"
+      - "--providers.swarm.exposedbydefault=false"
+      - "--providers.swarm.network=lms_overlay_attachable_network"
+      - "--providers.swarm.constraints=Label(`lms.app`,`lending`)"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+      - "--entrypoints.lending.address=:80"
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+    ports:
+      - "81:80"
+      - "8094:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./rollout/dynamic:/etc/traefik/dynamic
+    networks:
+      - lms_overlay_attachable_network
+    deploy:
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+
+networks:
+  lms_overlay_attachable_network:
+    external: true

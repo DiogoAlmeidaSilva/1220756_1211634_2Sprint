@@ -1,0 +1,56 @@
+# First run: bash ../lms-lending-command/rollout/prepareSwarm.sh (creates the network and the RabbitMQ)
+# Then:      docker stack deploy -c docker-compose-swarm.yml lending_query
+#
+# Each replica uses the database and the queue with the number of its slot, so a database is needed for each replica.
+
+x-lending-query-db: &lending-query-db
+  image: mysql:8.0
+  environment:
+    MYSQL_ROOT_PASSWORD: password
+    MYSQL_DATABASE: lendings_query
+  networks:
+    - lms_network
+
+services:
+  lmslending_query:
+    image: lmslendingquery:latest
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://lmslending_query_db_{{.Task.Slot}}:3306/lendings_query"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_RABBITMQ_HOST: rabbitmq
+      LENDINGS_QUERY_QUEUE: "LMS.lendings.query_swarm_{{.Task.Slot}}"
+    deploy:
+      replicas: 2
+      # the Traefik of lms-lending-command (port 81) sends the queries here and everything else to the command side
+      labels:
+        - "lms.app=lending"
+        - "traefik.enable=true"
+        - "traefik.http.routers.lmslending_query.entrypoints=lending"
+        - "traefik.http.routers.lmslending_query.rule=PathPrefix(`/api/lendings`) && (Method(`GET`) || Path(`/api/lendings/search`))"
+        - "traefik.http.routers.lmslending_query.priority=1000"
+        - "traefik.http.routers.lmslending_query.service=lmslending_query"
+        - "traefik.http.services.lmslending_query.loadbalancer.server.port=8080"
+    ports:
+      - "8097:8080"
+    networks:
+      - lms_network
+
+  lmslending_query_db_1:
+    <<: *lending-query-db
+    volumes:
+      - "lending_query_swarm_mysql_1:/var/lib/mysql"
+
+  lmslending_query_db_2:
+    <<: *lending-query-db
+    volumes:
+      - "lending_query_swarm_mysql_2:/var/lib/mysql"
+
+networks:
+  lms_network:
+    external: true
+    name: lms_overlay_attachable_network
+
+volumes:
+  lending_query_swarm_mysql_1:
+  lending_query_swarm_mysql_2:
