@@ -1,0 +1,152 @@
+package pt.psoft.g1.psoftg1.bookmanagement.model;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import org.hibernate.StaleObjectStateException;
+import pt.psoft.g1.psoftg1.authormanagement.model.Author;
+import pt.psoft.g1.psoftg1.bookmanagement.services.UpdateBookRequest;
+import pt.psoft.g1.psoftg1.exceptions.ConflictException;
+import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
+import pt.psoft.g1.psoftg1.replication.ChangeStamp;
+import pt.psoft.g1.psoftg1.shared.model.EntityWithPhoto;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+@Entity
+@Table(name = "Book", uniqueConstraints = { @UniqueConstraint(name = "uc_book_isbn", columnNames = { "ISBN" }) })
+public class Book extends EntityWithPhoto {
+    @Id
+    @GeneratedValue(strategy = GenerationType.AUTO)
+    long pk;
+
+    @Version
+    @Column(name = "VERSION")
+    private Long lockVersion;
+
+    @Embedded
+    Isbn isbn;
+
+    @Getter
+    @Embedded
+    @NotNull
+    Title title;
+
+    @Getter
+    @ManyToOne
+    @NotNull
+    Genre genre;
+
+    @Getter
+    @ManyToMany
+    private List<Author> authors = new ArrayList<>();
+
+    @Embedded
+    Description description;
+
+    private void setTitle(String title) {
+        this.title = new Title(title);
+    }
+
+    private void setIsbn(String isbn) {
+        this.isbn = new Isbn(isbn);
+    }
+
+    private void setDescription(String description) {
+        this.description = new Description(description);
+    }
+
+    private void setGenre(Genre genre) {
+        this.genre = genre;
+    }
+
+    private void setAuthors(List<Author> authors) {
+        this.authors = authors;
+    }
+
+    public String getDescription() {
+        return this.description == null ? null : this.description.toString();
+    }
+
+    public Book(String isbn, String title, String description, Genre genre, List<Author> authors, String photoURI) {
+        setTitle(title);
+        setIsbn(isbn);
+        if (description != null)
+            setDescription(description);
+        if (genre == null)
+            throw new IllegalArgumentException("Genre cannot be null");
+        setGenre(genre);
+        if (authors == null)
+            throw new IllegalArgumentException("Author list is null");
+        if (authors.isEmpty())
+            throw new IllegalArgumentException("Author list is empty");
+
+        setAuthors(authors);
+        setPhotoInternal(photoURI);
+    }
+
+    protected Book() {
+        // got ORM only
+    }
+
+    public void removePhoto(long desiredVersion, String changedBy) {
+        if (desiredVersion != getVersion()) {
+            throw new ConflictException("Provided version does not match latest version of this object");
+        }
+
+        changePhoto(null, changedBy);
+    }
+
+    public void replaceContent(String title, String description, Genre genre, List<Author> authors,
+            ChangeStamp stamp) {
+        setTitle(title);
+        setDescription(description);
+        setGenre(genre);
+        setAuthors(authors);
+        this.contentStamp = stamp;
+    }
+
+    public void applyPatch(final Long desiredVersion,
+                           final String title,
+                           final String description,
+                           final String photoURI,
+                           final Genre genre,
+                           final List<Author> authors,
+                           final String changedBy) {
+
+        if (!Objects.equals(getVersion(), desiredVersion))
+            throw new StaleObjectStateException("Object was already modified by another user", this.pk);
+
+        if (title != null) {
+            setTitle(title);
+        }
+
+        if (description != null) {
+            setDescription(description);
+        }
+
+        if (genre != null) {
+            setGenre(genre);
+        }
+
+        if (authors != null) {
+            if (authors.isEmpty())
+                throw new IllegalArgumentException("Author list is empty");
+            setAuthors(authors);
+        }
+
+        if (photoURI != null)
+            changePhoto(photoURI, changedBy);
+
+        final boolean onlyPhoto = photoURI != null && title == null && description == null && genre == null
+                && authors == null;
+        if (!onlyPhoto)
+            this.contentStamp = contentStamp.changedBy(changedBy);
+    }
+
+    public String getIsbn() {
+        return this.isbn.toString();
+    }
+}

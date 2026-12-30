@@ -1,0 +1,8 @@
+package pt.psoft.g1.psoftg1.shared.model;
+
+public interface BookEvents {
+    String EXCHANGE = "LMS.books";
+
+    String BOOK_CREATED = "BOOK_CREATED";
+    String BOOK_UPDATED = "BOOK_UPDATED";
+}
