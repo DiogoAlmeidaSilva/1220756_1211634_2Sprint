@@ -13,6 +13,12 @@ services:
             - "users_query_1_data:/app/data" # H2 database
         networks:
             - lms_network
+        healthcheck:
+            test: [ "CMD", "curl", "-fs", "http://localhost:8080/actuator/health/readiness" ]
+            interval: 10s
+            retries: 5
+            timeout: 5s
+            start_period: 120s
 
     lmsusers_query_2:
         image: lmsusersquery:latest
@@ -28,6 +34,12 @@ services:
             - "users_query_2_data:/app/data" # H2 database
         networks:
             - lms_network
+        healthcheck:
+            test: [ "CMD", "curl", "-fs", "http://localhost:8080/actuator/health/readiness" ]
+            interval: 10s
+            retries: 5
+            timeout: 5s
+            start_period: 120s
 
 networks:
     lms_network:

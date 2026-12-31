@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>pt.ipp.isep</groupId>
 	<artifactId>LMSUsersCommand</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>LMSUsersCommand</name>
 	<description>LMS AuthN and Users Microservice - command side</description>
 
@@ -138,6 +138,12 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- health checks and version of the instance, used by the rollout -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
 		<!-- Web client -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -150,6 +156,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 
 			<plugin>

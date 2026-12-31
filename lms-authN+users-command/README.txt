@@ -25,3 +25,38 @@ username at the same time, the oldest account is kept.
 When an instance starts, it copies the existing users from another instance, using the queue LMS.users.seed.
 The data is now kept between restarts, also with the bootstrap profile. To start from scratch:
 > docker compose down -v
+
+
+Rollout (Docker Swarm + Traefik, in Git Bash):
+The scripts are in the folder rollout. Blue and green are two versions of this service, which run at the same time and
+exchange events, so both have the same users.
+
+1. Build the two versions, changing <version> in pom.xml between them (it is the version shown by /actuator/info)
+> docker build -f DockerfileWithPackaging -t lmsuserscommand:1.0.0 .
+> docker build -f DockerfileWithPackaging -t lmsuserscommand:1.1.0 .
+
+2. Dark deployment: they run, but receive no requests
+> docker compose -f docker-compose-rabbitmq.yml up -d
+> ./rollout/runBlueDarkDeployment.sh 2 1.0.0
+> ./rollout/runGreenDarkDeployment.sh 2 1.1.0
+
+3. Traefik (port 80, dashboard on 8090), after the first deployment, which creates the network
+> docker stack deploy -c traefik.yml traefik
+
+4. Blue/green: all the requests go to one version. To roll back, switch to the other one
+> ./rollout/switchBlueGreen.sh blue
+> ./rollout/switchBlueGreen.sh green
+
+5. Canary: the requests are split by weight
+> ./rollout/setWeights.sh 90 10
+> ./rollout/rolloutCanary.sh
+
+6. See which version answers
+> ./rollout/100requests.sh
+
+7. Stop
+> ./rollout/shutdown.sh blue
+> ./rollout/shutdown.sh green
+> docker stack rm traefik
+
+The Traefik of lms-books uses the same ports and the same path /actuator, so run only one of the rollouts at a time.

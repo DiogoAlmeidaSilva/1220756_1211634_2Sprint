@@ -1,0 +1,16 @@
+# written by setWeights.sh
+http:
+  services:
+    lmsusers_command_split:
+      weighted:
+        services:
+          - name: lmsusers_command_blue@swarm
+            weight: 80
+          - name: lmsusers_command_green@swarm
+            weight: 20
+  routers:
+    lmsusers_command_canary:
+      entryPoints: ["web"]
+      rule: "PathPrefix(`/api/public`) || PathPrefix(`/actuator`) || (PathPrefix(`/api/admin/users`) && !Method(`GET`) && !Path(`/api/admin/users/search`))"
+      priority: 500
+      service: lmsusers_command_split

@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>pt.ipp.isep</groupId>
 	<artifactId>LMSUsersQuery</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>LMSUsersQuery</name>
 	<description>LMS AuthN and Users Microservice - query side</description>
 
@@ -88,6 +88,12 @@
 			<version>1.5.5.Final</version>
 		</dependency>
 
+		<!-- health checks and version of the instance -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
 		<!-- Message broker -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -109,6 +115,13 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 
 			<plugin>

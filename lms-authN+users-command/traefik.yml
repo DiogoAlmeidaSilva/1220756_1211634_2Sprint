@@ -1,0 +1,29 @@
+# docker stack deploy -c traefik.yml traefik
+services:
+  traefik:
+    image: traefik:v3.6 # the versions before 3.6.1 do not work with Docker 29
+    command:
+      - "--providers.swarm=true"
+      - "--providers.swarm.exposedbydefault=false"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+      - "--entrypoints.web.address=:80"
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+    ports:
+      - "80:80"
+      - "8090:8080" # dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./rollout/dynamic:/etc/traefik/dynamic:ro
+    networks:
+      - lms_overlay_attachable_network
+    deploy:
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+
+networks:
+  lms_overlay_attachable_network:
+    external: true

@@ -1,4 +1,4 @@
-package pt.psoft.g1.psoftg1.replication;
+package pt.psoft.g1.psoftg1.replication.seed;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import pt.psoft.g1.psoftg1.usermanagement.api.UserViewAMQP;

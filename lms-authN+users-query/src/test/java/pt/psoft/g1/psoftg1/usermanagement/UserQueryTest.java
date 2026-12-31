@@ -2,13 +2,11 @@ package pt.psoft.g1.psoftg1.usermanagement;
 
 import com.github.fridujo.rabbitmq.mock.compatibility.MockConnectionFactoryFactory;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.core.AmqpAdmin;
-import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer;
-import org.springframework.amqp.rabbit.listener.adapter.MessageListenerAdapter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,7 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import pt.psoft.g1.psoftg1.replication.ReadModelSeeder;
+import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.shared.model.UserEvents;
 import pt.psoft.g1.psoftg1.usermanagement.api.UserViewAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.model.UserReadModel;
@@ -45,6 +43,13 @@ class UserQueryTest {
         ConnectionFactory connectionFactory() {
             return new CachingConnectionFactory(MockConnectionFactoryFactory.build());
         }
+
+        // the application only starts after copying the users of the command side
+        @Bean
+        SimpleMessageListenerContainer commandSide(final ConnectionFactory connectionFactory) {
+            return FakeCommandSide.create(connectionFactory,
+                    json(88L, "eva@mail.com", "Eva", true, 2), json(89L, "ivo@mail.com", "Ivo", false, 1));
+        }
     }
 
     @Autowired
@@ -56,9 +61,7 @@ class UserQueryTest {
     @Autowired
     private UserProjection projection;
     @Autowired
-    private ReadModelSeeder seeder;
-    @Autowired
-    private AmqpAdmin admin;
+    private ReplicaIdentity replica;
 
     @Test
     @WithMockUser(roles = "ADMIN")
@@ -110,27 +113,31 @@ class UserQueryTest {
 
     @Test
     void usersThatAlreadyExistInTheCommandSideAreCopied() {
-        admin.declareQueue(new Queue(UserEvents.SEED_QUEUE));
-        final SimpleMessageListenerContainer commandSide = new SimpleMessageListenerContainer(
-                template.getConnectionFactory());
-        commandSide.setQueueNames(UserEvents.SEED_QUEUE);
-        commandSide.setMessageListener(new MessageListenerAdapter(new Object() {
-            @SuppressWarnings("unused")
-            public String handleMessage(final String request) {
-                final boolean first = request.equals("{\"after\":0}");
-                return String.format("{\"replicaId\":\"r\",\"users\":[%s],\"last\":%s}",
-                        first ? json(88L, "eva@mail.com", "Eva", true, 2) : json(89L, "ivo@mail.com", "Ivo", false, 1),
-                        !first);
-            }
-        }));
-        commandSide.start();
-        try {
-            seeder.seedLater();
-        } finally {
-            commandSide.stop();
-        }
         assertEquals("Eva", repository.findById(88L).orElseThrow().getFullName());
         assertFalse(repository.findById(89L).orElseThrow().isEnabled());
+    }
+
+    @Test
+    void invalidEventsAreSentToTheDeadLetterQueue() {
+        final String queue = "LMS.users.query." + replica.getId();
+        for (final String invalid : new String[] { "not json", "null", "{}", "{\"id\":5}" }) {
+            template.convertAndSend("LMS.users", UserEvents.USER_CREATED, invalid);
+            final Message dead = template.receive("LMS.users.dlq", 5000);
+            assertNotNull(dead, invalid);
+            assertEquals(invalid, new String(dead.getBody()));
+        }
+        // sent directly to the queue, since only the known events are bound to it
+        template.convertAndSend("", queue, json(90L, "x@mail.com", "X", true, 0));
+        assertNotNull(template.receive("LMS.users.dlq", 5000));
+        assertTrue(repository.findById(90L).isEmpty());
+    }
+
+    @Test
+    void healthIsPublic() throws Exception {
+        mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/actuator/info")).andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
     }
 
     private static UserViewAMQP user(final Long id, final String name, final boolean enabled, final Long version) {
@@ -143,7 +150,7 @@ class UserQueryTest {
     }
 
     // same format as the UserViewAMQP of lms-authN+users-command
-    private static String json(final Long id, final String username, final String name, final boolean enabled,
+    static String json(final Long id, final String username, final String name, final boolean enabled,
             final int version) {
         return String.format("""
                 {"id":%d,"username":"%s","passwordHash":"hash","name":"%s","type":"READER",
