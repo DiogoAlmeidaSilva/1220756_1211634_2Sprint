@@ -13,6 +13,7 @@ import pt.psoft.g1.psoftg1.replication.LendingReplicationService;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
 
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Copies the books that already existed in lms-books when this replica started. Later changes arrive as events.
@@ -20,11 +21,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BookCatalogSeeder {
     private static final Logger LOGGER = LoggerFactory.getLogger(BookCatalogSeeder.class);
+    private static final int MAX_ATTEMPTS = 12;
 
     private final RabbitTemplate rabbitTemplate;
     private final AmqpAdmin amqpAdmin;
     private final LendingReplicationService replicationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    // identifies this copy, so that lms-books reads its pending events only once and not for each page
+    private final String copyId = UUID.randomUUID().toString();
 
     private volatile boolean seeded;
 
@@ -59,9 +63,18 @@ public class BookCatalogSeeder {
     }
 
     private BookCatalogPage request(String after) {
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            final BookCatalogPage page = send(after);
+            if (page.ready())
+                return page;
+        }
+        throw new IllegalStateException("No replica of lms-books is ready to answer the seed request");
+    }
+
+    private BookCatalogPage send(String after) {
         try {
             final Object answer = rabbitTemplate.convertSendAndReceive("", BookEvents.SEED_QUEUE,
-                    objectMapper.writeValueAsString(Map.of("kind", "BOOKS", "after", after)));
+                    objectMapper.writeValueAsString(Map.of("copyId", copyId, "kind", "BOOKS", "after", after)));
             if (answer == null)
                 throw new IllegalStateException("The request was not answered in time");
             return objectMapper.readValue(answer.toString(), BookCatalogPage.class);
