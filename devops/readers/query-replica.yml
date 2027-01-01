@@ -1,0 +1,68 @@
+services:
+  app:
+    image: ${IMAGE:?IMAGE is required}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/readers
+      SPRING_DATASOURCE_USERNAME: lms
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:?RABBITMQ_USER is required}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+    mem_limit: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 600s
+    stop_grace_period: 30s
+    labels:
+      lms.readers.replica: query
+      lms.environment: ${ENVIRONMENT:?ENVIRONMENT is required}
+      traefik.enable: ${TRAEFIK_ENABLE:-true}
+      traefik.http.routers.readers-query.rule: (PathPrefix(`/api/readers`) && (Method(`GET`) || Method(`HEAD`))) || (Path(`/api/readers/search`) && Method(`POST`))
+      traefik.http.routers.readers-query.priority: 20
+      traefik.http.routers.readers-query.service: readers-query
+      traefik.http.routers.readers-query.middlewares: readers-query-retry
+      # Reads go to another replica while one is being replaced
+      traefik.http.middlewares.readers-query-retry.retry.attempts: 3
+      traefik.http.middlewares.readers-query-retry.retry.initialinterval: 100ms
+      traefik.http.services.readers-query.loadbalancer.server.port: 8080
+      traefik.http.services.readers-query.loadbalancer.healthcheck.path: /actuator/health/readiness
+      traefik.http.services.readers-query.loadbalancer.healthcheck.interval: 1s
+      traefik.http.services.readers-query.loadbalancer.healthcheck.timeout: 1s
+    networks:
+      - default
+      - lms
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.4
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
+    environment:
+      MYSQL_DATABASE: readers
+      MYSQL_USER: lms
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    mem_limit: 512m
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # Over TCP: during initialization MySQL only answers on the local socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 300s
+    restart: unless-stopped
+
+networks:
+  lms:
+    name: lms-${ENVIRONMENT}
+    external: true
+
+volumes:
+  db_data:
