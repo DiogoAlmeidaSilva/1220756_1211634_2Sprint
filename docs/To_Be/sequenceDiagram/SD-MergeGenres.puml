@@ -1,0 +1,105 @@
+@startuml SD-MergeGenres
+!pragma teoz true
+hide footbox
+skinparam style strictuml
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 20
+skinparam sequence {
+    ParticipantBackgroundColor #7ECEF4
+    ParticipantBorderColor #000000
+    LifeLineBackgroundColor #7ECEF4
+    LifeLineBorderColor #000000
+    ArrowColor #000000
+}
+skinparam note {
+    BackgroundColor #7ECEF4
+    BorderColor #000000
+}
+
+participant "booksC[i] :\nBooksC" as BCi
+participant "booksQ[j] :\nBooksQ" as BQj
+participant "booksC[w] :\nBooksC" as BCw
+participant "MB : Message\nBroker" as MB
+participant "readersC[w] :\nReadersC" as RCw
+participant "readersC[i] :\nReadersC" as RCi
+participant "readersQ[j] :\nReadersQ" as RQj
+
+note over RCw, RQj
+  NB: Não está representado o "subscribe" de eventos de cada serviço.
+  Os "publish" são feitos via outbox, depois de gravados os dados.
+  O Lending também recebe BOOK_UPDATED e READER_UPDATED.
+  Só uma réplica de ReadersC, readersC[w], recebe a fusão do BooksC.
+end note
+
+[o-> BCw : 1: POST /api/genres/merge {redundantGenre:r, targetGenre:t}
+activate BCw
+BCw -> BCw : 1.1: merge(r, t)
+note right of BCw
+  Numa só transação: marca r como
+  fundido em t, move os livros e
+  guarda os eventos na outbox
+end note
+[o<<-- BCw : 1.2: 200 {redundantGenre:r, targetGenre:t, updatedBooks:n}
+
+loop para cada livro alterado
+  BCw -> MB : 1.3: publish {BOOK_UPDATED, isbn:isbn, genre:t, ...}
+  activate MB
+  MB -> BCi : 1.3.1: notify {BOOK_UPDATED, isbn:isbn, genre:t, ...}
+  activate BCi
+  BCi -> BCi : 1.3.1.1: saveBook(isbn, t, ...)
+  ||10||
+  deactivate BCi
+  MB -> BQj : 1.3.2: notify {BOOK_UPDATED, isbn:isbn, genre:t, ...}
+  activate BQj
+  BQj -> BQj : 1.3.2.1: saveBook(isbn, t, ...)
+  ||10||
+  deactivate BQj
+  deactivate MB
+end
+
+BCw -> MB : 1.4: publish {GENRE_MERGED, redundantGenre:r, targetGenre:t, ...}
+activate MB
+deactivate BCw
+MB -> BCi : 1.4.1: notify {GENRE_MERGED, redundantGenre:r, targetGenre:t, ...}
+activate BCi
+BCi -> BCi : 1.4.1.1: merge(r, t)
+||10||
+deactivate BCi
+MB -> RCw : 1.4.2: notify {GENRE_MERGED, redundantGenre:r, targetGenre:t, ...}
+deactivate MB
+activate RCw
+RCw -> RCw : 1.4.2.1: merge(r, t)
+note right of RCw
+  Numa só transação: marca r como
+  fundido em t, troca os interesses e
+  guarda os eventos na outbox
+end note
+
+loop para cada leitor alterado
+  RCw -> MB : 1.4.2.2: publish {READER_UPDATED, readerNumber:number, interestList:[t, ...], ...}
+  activate MB
+  MB -> RCi : 1.4.2.2.1: notify {READER_UPDATED, readerNumber:number, ...}
+  activate RCi
+  RCi -> RCi : 1.4.2.2.1.1: saveReader(number, interests, ...)
+  RCi -[hidden]> RCi
+  deactivate RCi
+  MB -> RQj : 1.4.2.2.2: notify {READER_UPDATED, readerNumber:number, ...}
+  activate RQj
+  RQj -> RQj : 1.4.2.2.2.1: saveReader(number, interests, ...)
+  RQj -[hidden]> RQj
+  deactivate RQj
+  deactivate MB
+end
+
+RCw -> MB : 1.4.2.3: publish {GENRE_MERGED, redundantGenre:r, targetGenre:t, ...}
+activate MB
+deactivate RCw
+MB -> RCi : 1.4.2.3.1: notify {GENRE_MERGED, redundantGenre:r, targetGenre:t, ...}
+deactivate MB
+activate RCi
+RCi -> RCi : 1.4.2.3.1.1: merge(r, t)
+||10||
+deactivate RCi
+@enduml

@@ -110,3 +110,12 @@ ARQSOFT &amp; ODSOFT Project
 
 ### Criar Livro (Create Book)
 ![Diagrama de Sequência – Create Book](docs/To_Be/sequenceDiagram/SD-CreateBook.svg)
+
+### Fundir Géneros (Merge Genres)
+![Diagrama de Sequência – Merge Genres](docs/To_Be/sequenceDiagram/SD-MergeGenres.svg)
+
+---
+
+## 5. Desenho Arquitetural (ADD)
+
+- [Fundir Géneros (Merge Genres)](docs/To_Be/ADD/ADD-MergeGenres.md)
