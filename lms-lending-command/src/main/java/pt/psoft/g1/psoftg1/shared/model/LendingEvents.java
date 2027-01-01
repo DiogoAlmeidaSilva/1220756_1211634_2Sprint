@@ -5,4 +5,5 @@ public interface LendingEvents {
 
     String LENDING_CREATED = "LENDING_CREATED";
     String LENDING_RETURNED = "LENDING_RETURNED";
+    String LENDING_LOST = "LENDING_LOST";
 }

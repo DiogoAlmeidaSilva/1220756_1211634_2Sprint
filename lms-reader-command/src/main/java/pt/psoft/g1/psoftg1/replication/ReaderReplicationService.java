@@ -6,13 +6,18 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
 import pt.psoft.g1.psoftg1.outbox.Outbox;
+import pt.psoft.g1.psoftg1.readermanagement.api.LendingLostAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
+import pt.psoft.g1.psoftg1.readermanagement.model.ReaderBlock;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderNumber;
+import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderBlockRepository;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 import pt.psoft.g1.psoftg1.shared.repositories.PhotoRepository;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +26,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ReaderReplicationService {
     private final ReaderRepository readerRepository;
+    private final ReaderBlockRepository readerBlockRepository;
     private final GenreRepository genreRepository;
     private final PhotoRepository photoRepository;
     private final PhotoTransfer photoTransfer;
@@ -51,6 +57,25 @@ public class ReaderReplicationService {
         if (newPhoto)
             replacePhoto(reader, event.getPhoto(), event.getPhotoStamp());
         return newContent || newPhoto;
+    }
+
+    @Transactional
+    public void apply(LendingLostAMQP event) {
+        if (event.lendingNumber() == null || event.readerNumber() == null || event.bookCopyId() == null
+                || event.lostDate() == null)
+            throw new IllegalArgumentException("Missing lendingNumber, readerNumber, bookCopyId or lostDate");
+
+        if (!readerBlockRepository.existsById(event.lendingNumber()))
+            readerBlockRepository.save(new ReaderBlock(event.lendingNumber(), event.readerNumber(),
+                    event.bookCopyId(), date(event.lostDate())));
+    }
+
+    private static LocalDate date(String value) {
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Invalid date " + value, e);
+        }
     }
 
     @Transactional

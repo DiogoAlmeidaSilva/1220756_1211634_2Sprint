@@ -8,4 +8,6 @@ public interface LendingEventsPublisher {
     LendingViewAMQP sendLendingCreated(Lending lending);
 
     LendingViewAMQP sendLendingReturned(Lending lending);
+
+    LendingViewAMQP sendLendingLost(Lending lending);
 }

@@ -27,12 +27,12 @@ public class LendingRabbitmqController {
     private final LendingProjection lendingProjection;
     private final ObjectMapper objectMapper;
 
-    @RabbitListener(id = ID, queues = "${lendings.query.queue}")
+    @RabbitListener(id = ID, queues = "#{lendingsQueue.name}")
     public void receive(final Message msg) {
         final String event = msg.getMessageProperties().getReceivedRoutingKey();
         try {
             switch (event) {
-            case LendingEvents.LENDING_CREATED, LendingEvents.LENDING_RETURNED ->
+            case LendingEvents.LENDING_CREATED, LendingEvents.LENDING_RETURNED, LendingEvents.LENDING_LOST ->
                 lendingProjection.apply(objectMapper.readValue(msg.getBody(), LendingViewAMQP.class));
             case BookEvents.BOOK_CREATED, BookEvents.BOOK_UPDATED ->
                 lendingProjection.apply(objectMapper.readValue(msg.getBody(), BookViewAMQP.class));

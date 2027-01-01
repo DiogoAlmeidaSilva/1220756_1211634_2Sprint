@@ -12,6 +12,7 @@ import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.util.StringUtils;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.LendingReadModel;
+import pt.psoft.g1.psoftg1.lendingmanagement.model.LendingStatus;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingReadRepository;
 import pt.psoft.g1.psoftg1.shared.services.Page;
 
@@ -60,7 +61,7 @@ class LendingReadRepoCustomImpl implements LendingReadRepoCustom {
         final CriteriaQuery<LendingReadModel> cq = cb.createQuery(LendingReadModel.class);
         final Root<LendingReadModel> root = cq.from(LendingReadModel.class);
 
-        cq.select(root).where(cb.isNull(root.get("returnedDate")), cb.lessThan(root.get("limitDate"), LocalDate.now()));
+        cq.select(root).where(cb.equal(root.get("status"), LendingStatus.ACTIVE), cb.lessThan(root.get("limitDate"), LocalDate.now()));
         cq.orderBy(cb.asc(root.get("limitDate"))); // Order by limitDate, oldest first
 
         return getPage(cq, page);
@@ -81,7 +82,7 @@ class LendingReadRepoCustomImpl implements LendingReadRepoCustom {
             where.add(cb.like(root.get("book").get("isbn"), isbn));
         }
         if (returned != null) {
-            where.add(returned ? cb.isNotNull(root.get("returnedDate")) : cb.isNull(root.get("returnedDate")));
+            where.add(cb.equal(root.get("status"), returned ? LendingStatus.RETURNED : LendingStatus.ACTIVE));
         }
         if (startDate != null) {
             where.add(cb.greaterThanOrEqualTo(root.get("startDate"), startDate));

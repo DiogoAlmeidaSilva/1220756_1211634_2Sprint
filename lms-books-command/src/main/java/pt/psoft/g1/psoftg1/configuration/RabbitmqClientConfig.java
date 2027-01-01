@@ -21,6 +21,7 @@ import pt.psoft.g1.psoftg1.replication.seed.SeedPageReader;
 import pt.psoft.g1.psoftg1.replication.seed.SeedRequestListener;
 import pt.psoft.g1.psoftg1.shared.model.AuthorEvents;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
+import pt.psoft.g1.psoftg1.shared.model.LendingEvents;
 
 import java.time.Duration;
 
@@ -34,6 +35,11 @@ public class RabbitmqClientConfig {
     @Bean
     public DirectExchange direct() {
         return new DirectExchange(BookEvents.EXCHANGE);
+    }
+
+    @Bean
+    public DirectExchange lendingsExchange() {
+        return new DirectExchange(LendingEvents.EXCHANGE);
     }
 
     @Bean
@@ -54,11 +60,12 @@ public class RabbitmqClientConfig {
     }
 
     @Bean
-    public Declarables replicaBindings(DirectExchange direct, Queue replicaQueue) {
+    public Declarables replicaBindings(DirectExchange direct, DirectExchange lendingsExchange, Queue replicaQueue) {
         return new Declarables(BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_CREATED),
                 BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_UPDATED),
                 BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_CREATED),
-                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_UPDATED));
+                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_UPDATED),
+                BindingBuilder.bind(replicaQueue).to(lendingsExchange).with(LendingEvents.LENDING_LOST));
     }
 
     @Bean

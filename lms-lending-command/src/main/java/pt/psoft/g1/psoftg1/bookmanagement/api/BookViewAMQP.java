@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 /**
  * The fields of the lms-books events used by this service.
  */
@@ -18,4 +20,5 @@ public class BookViewAMQP {
     private Long version;
     private Long modifiedAt;
     private String modifiedBy;
+    private List<BookCopyAMQP> copies = List.of();
 }

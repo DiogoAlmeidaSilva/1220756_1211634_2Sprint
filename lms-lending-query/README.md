@@ -13,7 +13,7 @@ The `ETag` of a lending is its version in the command side, so it can be used in
 
 ## Synchronization
 
-- Each instance has its own MySQL database and its own queue (`lendings.query.queue`), which must be different on each instance.
+- Each instance has its own MySQL database and its own queue (`LMS.lendings.query.<id>`), whose id is a UUID kept in that database.
 - The queue receives `LENDING_CREATED` and `LENDING_RETURNED` from `lms-lending-command`, and the book and reader events that change what is shown with a lending. Invalid events go to `<queue>.dlq`.
 - When an instance starts, it copies the existing readers and lendings from `lms-lending-command` (`LMS.lendings.seed`). If no instance of the command side is running, it tries again every 30 seconds.
 - Repeated and older events are ignored, by comparing versions as the command side does.

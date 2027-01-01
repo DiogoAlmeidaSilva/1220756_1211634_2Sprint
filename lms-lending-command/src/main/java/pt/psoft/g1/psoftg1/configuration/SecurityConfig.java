@@ -77,6 +77,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                 // lendings
                 .requestMatchers(HttpMethod.POST, "/api/lendings").hasRole(Role.LIBRARIAN)
+                .requestMatchers(HttpMethod.POST, "/api/lendings/{year}/{seq}/loss").hasRole(Role.LIBRARIAN)
                 .requestMatchers(HttpMethod.PATCH, "/api/lendings/{year}/{seq}").hasRole(Role.READER)
                 // end lendings
                 .anyRequest().authenticated()

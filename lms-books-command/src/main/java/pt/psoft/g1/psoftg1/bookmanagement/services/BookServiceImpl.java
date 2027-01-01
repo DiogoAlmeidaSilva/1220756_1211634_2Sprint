@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
 import pt.psoft.g1.psoftg1.bookmanagement.model.*;
 import pt.psoft.g1.psoftg1.bookmanagement.publishers.BookEventsPublisher;
+import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookCopyRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import lombok.RequiredArgsConstructor;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
@@ -29,6 +30,7 @@ import java.util.List;
 public class BookServiceImpl implements BookService {
 
     private final BookRepository bookRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final GenreRepository genreRepository;
     private final AuthorRepository authorRepository;
     private final PhotoRepository photoRepository;
@@ -58,6 +60,8 @@ public class BookServiceImpl implements BookService {
         newBook.markCreated(stamp, stamp);
 
         final Book savedBook = bookRepository.save(newBook);
+        for (int i = 0; i < request.getCopies(); i++)
+            bookCopyRepository.save(new BookCopy(isbn));
         bookEventsPublisher.sendBookCreated(savedBook);
 
         return savedBook;

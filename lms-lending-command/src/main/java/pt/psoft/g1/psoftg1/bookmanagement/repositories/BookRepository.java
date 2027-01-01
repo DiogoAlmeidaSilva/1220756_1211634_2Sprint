@@ -8,5 +8,7 @@ public interface BookRepository {
 
     Optional<Book> findByIsbn(String isbn);
 
+    Optional<Book> findAndLockByIsbn(String isbn);
+
     Book save(Book book);
 }

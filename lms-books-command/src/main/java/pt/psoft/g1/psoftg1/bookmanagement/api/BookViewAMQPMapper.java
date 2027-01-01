@@ -25,6 +25,7 @@ public abstract class BookViewAMQPMapper extends MapperInterface {
     @Mapping(target = "authorIds", expression = "java(mapAuthors(book.getAuthors()))")
     @Mapping(target = "version", source = "version")
     @Mapping(target = "photo", ignore = true)
+    @Mapping(target = "copies", ignore = true)
     @Mapping(target = "modifiedAt", source = "contentStamp.modifiedAt")
     @Mapping(target = "modifiedBy", source = "contentStamp.modifiedBy")
 

@@ -8,6 +8,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.bookmanagement.model.BookCopy;
+import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookCopyRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import pt.psoft.g1.psoftg1.exceptions.LendingForbiddenException;
 import pt.psoft.g1.psoftg1.exceptions.NotFoundException;
@@ -23,6 +25,7 @@ import pt.psoft.g1.psoftg1.shared.model.LendingEvents;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +40,7 @@ class LendingCommandServiceTest {
     @Autowired LendingRepository lendingRepository;
     @Autowired FineRepository fineRepository;
     @Autowired BookRepository bookRepository;
+    @Autowired BookCopyRepository bookCopyRepository;
     @Autowired ReaderRepository readerRepository;
     @Autowired OutboxRepository outboxRepository;
 
@@ -46,6 +50,8 @@ class LendingCommandServiceTest {
     @BeforeEach
     void setUp() {
         book = bookRepository.save(new Book(ISBN, "Title"));
+        for (int i = 0; i < 4; i++)
+            bookCopyRepository.save(new BookCopy(UUID.randomUUID(), ISBN));
         reader = readerRepository.save(new ReaderDetails(READER, USERNAME));
     }
 
@@ -109,7 +115,7 @@ class LendingCommandServiceTest {
     private Lending late(String number) {
         final LocalDate today = LocalDate.now();
         return lendingRepository.saveAndFlush(
-                Lending.withNumber(number, book, reader, today.minusDays(20), today.minusDays(5), 200));
+                Lending.withNumber(number, book, reader, UUID.randomUUID(), today.minusDays(20), today.minusDays(5), 200));
     }
 
     private LendingViewAMQP onlyEvent(String type) throws Exception {

@@ -14,6 +14,8 @@ import pt.psoft.g1.psoftg1.outbox.OutboxRepository;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -34,7 +36,7 @@ class LendingReplicationServiceTest {
         assertTrue(service.apply(lending(0L, 10L, null)));
         assertEquals("Old title", bookRepository.findByIsbn(ISBN).orElseThrow().getTitle());
 
-        assertTrue(service.apply(new BookViewAMQP(ISBN, "New title", 0L, null, null)));
+        assertTrue(service.apply(new BookViewAMQP(ISBN, "New title", 0L, null, null, List.of())));
         assertTrue(service.apply(new ReaderViewAMQP("2026/1", "new@gmail.com", 0L, 1L, "r")));
         final Lending lending = lendingRepository.findByLendingNumber(NUMBER).orElseThrow();
         assertEquals("New title", lending.getTitle());
@@ -70,8 +72,8 @@ class LendingReplicationServiceTest {
 
     @Test
     void ignoresOlderBookEvents() {
-        assertTrue(service.apply(new BookViewAMQP(ISBN, "v2", 2L, 5L, "a")));
-        assertFalse(service.apply(new BookViewAMQP(ISBN, "v1", 1L, 9L, "a")));
+        assertTrue(service.apply(new BookViewAMQP(ISBN, "v2", 2L, 5L, "a", List.of())));
+        assertFalse(service.apply(new BookViewAMQP(ISBN, "v1", 1L, 9L, "a", List.of())));
         assertEquals("v2", bookRepository.findByIsbn(ISBN).orElseThrow().getTitle());
     }
 

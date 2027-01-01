@@ -22,6 +22,9 @@ public class LendingViewAMQP {
     private String startDate;
     private String limitDate;
     private String returnedDate;
+    private String status;
+    private String bookCopyId;
+    private String lostDate;
     private String commentary;
     private int fineValuePerDayInCents;
     private Long version;

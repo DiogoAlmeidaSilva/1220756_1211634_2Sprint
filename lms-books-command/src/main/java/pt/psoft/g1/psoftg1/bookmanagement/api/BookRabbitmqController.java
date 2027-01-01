@@ -13,6 +13,7 @@ import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
 import pt.psoft.g1.psoftg1.shared.model.AuthorEvents;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
+import pt.psoft.g1.psoftg1.shared.model.LendingEvents;
 
 import java.nio.charset.StandardCharsets;
 
@@ -40,6 +41,8 @@ public class BookRabbitmqController {
                         replicationService.apply(objectMapper.readValue(json, BookViewAMQP.class));
                 case AuthorEvents.AUTHOR_CREATED, AuthorEvents.AUTHOR_UPDATED ->
                         replicationService.apply(objectMapper.readValue(json, AuthorViewAMQP.class));
+                case LendingEvents.LENDING_LOST ->
+                        replicationService.apply(objectMapper.readValue(json, LendingLostAMQP.class));
                 default -> throw new IllegalArgumentException("Unknown event type " + type);
             }
         } catch (JsonProcessingException | IllegalArgumentException e) {

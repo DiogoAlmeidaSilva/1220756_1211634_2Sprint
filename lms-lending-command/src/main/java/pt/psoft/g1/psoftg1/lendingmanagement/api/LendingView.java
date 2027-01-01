@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.UUID;
+
+import pt.psoft.g1.psoftg1.lendingmanagement.model.LendingStatus;
 
 @Data
 @Schema(description = "A Lending")
@@ -25,6 +28,12 @@ public class LendingView {
     private LocalDate limitDate;
 
     private LocalDate returnedDate;
+
+    private LendingStatus status;
+
+    private UUID bookCopyId;
+
+    private LocalDate lostDate;
 
     private Integer daysUntilReturn;
 

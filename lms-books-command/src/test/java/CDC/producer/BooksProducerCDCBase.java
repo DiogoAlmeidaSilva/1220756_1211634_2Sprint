@@ -32,9 +32,13 @@ import pt.psoft.g1.psoftg1.bookmanagement.publishers.BookEventsPublisher;
 import pt.psoft.g1.psoftg1.bookmanagement.services.BookService;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookViewAMQP;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.bookmanagement.model.BookCopy;
+import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookCopyRepository;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 
 import java.util.List;
+
+import static org.mockito.Mockito.when;
 
 @Import(TestConfig.class)
 @SpringBootTest(
@@ -59,6 +63,9 @@ public abstract class BooksProducerCDCBase {
     @MockBean
     Outbox outbox;
 
+    @MockBean
+    BookCopyRepository bookCopyRepository;
+
     @TestTemplate
     @ExtendWith(PactVerificationInvocationContextProvider.class)
     void testTemplate(Pact pact, Interaction interaction, PactVerificationContext context) {
@@ -68,6 +75,7 @@ public abstract class BooksProducerCDCBase {
     @BeforeEach
     void before(PactVerificationContext context) {
         context.setTarget(new MessageTestTarget(List.of(getClass().getPackageName())));
+        when(bookCopyRepository.findByIsbn("6475803429671")).thenReturn(List.of(new BookCopy("6475803429671")));
     }
 
     protected MessageAndMetadata createdEvent() throws JsonProcessingException {

@@ -31,6 +31,8 @@ public class BookViewAMQP {
     @NotNull
     private String genre;
 
+    private List<BookCopyAMQP> copies = List.of();
+
     private PhotoAMQP photo;
 
     private ChangeStamp photoStamp = ChangeStamp.initial();

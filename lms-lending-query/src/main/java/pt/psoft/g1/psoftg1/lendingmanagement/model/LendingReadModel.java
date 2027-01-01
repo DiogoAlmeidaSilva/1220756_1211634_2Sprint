@@ -3,6 +3,8 @@ package pt.psoft.g1.psoftg1.lendingmanagement.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -14,6 +16,7 @@ import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 /**
  * CQRS - Read model. View of the Lending of the command side, with only what the queries need and no business rules. Only
@@ -45,6 +48,14 @@ public class LendingReadModel {
 
     private LocalDate returnedDate;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private LendingStatus status;
+
+    private UUID bookCopyId;
+
+    private LocalDate lostDate;
+
     private int fineValuePerDayInCents;
 
     // version of the lending in the command side
@@ -55,6 +66,10 @@ public class LendingReadModel {
     private ChangeStamp changeStamp;
 
     public boolean isNewerThan(final LendingReadModel other) {
+        // a loss is final, whatever the version of the other change
+        if ((status == LendingStatus.LOST) != (other.status == LendingStatus.LOST)) {
+            return status == LendingStatus.LOST;
+        }
         return ChangeStamp.isNewer(version, changeStamp, other.version, other.changeStamp);
     }
 
@@ -62,11 +77,15 @@ public class LendingReadModel {
 
     public Integer getDaysUntilReturn() {
         final int days = (int) ChronoUnit.DAYS.between(LocalDate.now(), limitDate);
-        return returnedDate != null || days < 0 ? null : days;
+        return status != LendingStatus.ACTIVE || days < 0 ? null : days;
     }
 
     public Integer getDaysOverdue() {
-        final LocalDate end = returnedDate == null ? LocalDate.now() : returnedDate;
+        final LocalDate end = switch (status) {
+            case ACTIVE -> LocalDate.now();
+            case RETURNED -> returnedDate;
+            case LOST -> lostDate;
+        };
         final int days = (int) ChronoUnit.DAYS.between(limitDate, end);
         return days > 0 ? days : null;
     }

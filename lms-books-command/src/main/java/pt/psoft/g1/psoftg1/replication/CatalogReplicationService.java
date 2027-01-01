@@ -6,8 +6,13 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.authormanagement.api.AuthorViewAMQP;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
 import pt.psoft.g1.psoftg1.authormanagement.repositories.AuthorRepository;
+import pt.psoft.g1.psoftg1.bookmanagement.api.BookCopyAMQP;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookViewAMQP;
+import pt.psoft.g1.psoftg1.bookmanagement.api.LendingLostAMQP;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.bookmanagement.model.BookCopy;
+import pt.psoft.g1.psoftg1.bookmanagement.model.BookCopyStatus;
+import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookCopyRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
@@ -26,6 +31,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class CatalogReplicationService {
     private final BookRepository bookRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final AuthorRepository authorRepository;
     private final GenreRepository genreRepository;
     private final PhotoRepository photoRepository;
@@ -34,6 +40,7 @@ public class CatalogReplicationService {
 
     @Transactional
     public boolean apply(BookViewAMQP event) {
+        final boolean newCopies = applyCopies(event);
         final Optional<Book> existing = bookRepository.findByIsbn(event.getIsbn());
         if (existing.isEmpty()) {
             final Book book = new Book(event.getIsbn(), event.getTitle(), event.getDescription(),
@@ -52,7 +59,7 @@ public class CatalogReplicationService {
                     findAuthors(event.getAuthorIds()), event.contentStamp());
         if (newPhoto)
             replacePhoto(book, event.getPhoto(), event.getPhotoStamp());
-        return newContent || newPhoto;
+        return newContent || newPhoto || newCopies;
     }
 
     @Transactional
@@ -77,6 +84,18 @@ public class CatalogReplicationService {
         return newContent || newPhoto;
     }
 
+    // the copy may not exist yet, if the loss arrives before the book
+    @Transactional
+    public void apply(LendingLostAMQP event) {
+        if (event.bookCopyId() == null || event.isbn() == null)
+            throw new IllegalArgumentException("Missing bookCopyId or isbn");
+
+        final BookCopy copy = bookCopyRepository.findById(event.bookCopyId())
+                .orElseGet(() -> new BookCopy(event.bookCopyId(), event.isbn()));
+        copy.markAsLost();
+        bookCopyRepository.save(copy);
+    }
+
     @Transactional
     public void applyAndPublish(BookViewAMQP event) {
         if (apply(event))
@@ -87,6 +106,22 @@ public class CatalogReplicationService {
     public void applyAndPublish(AuthorViewAMQP event) {
         if (apply(event))
             outbox.add(AuthorEvents.AUTHOR_UPDATED, event);
+    }
+
+    private boolean applyCopies(BookViewAMQP event) {
+        boolean changed = false;
+        for (BookCopyAMQP received : event.getCopies()) {
+            final Optional<BookCopy> existing = bookCopyRepository.findById(received.bookCopyId());
+            final BookCopy copy = existing.orElseGet(() -> new BookCopy(received.bookCopyId(), event.getIsbn()));
+            final boolean newLoss = received.status() == BookCopyStatus.LOST && copy.getStatus() != BookCopyStatus.LOST;
+            if (newLoss)
+                copy.markAsLost();
+            if (existing.isEmpty() || newLoss) {
+                bookCopyRepository.save(copy);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private List<Author> findAuthors(List<Long> authorNumbers) {

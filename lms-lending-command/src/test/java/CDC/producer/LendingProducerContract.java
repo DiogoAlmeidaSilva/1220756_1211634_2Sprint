@@ -21,6 +21,7 @@ import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.mockito.Mockito.mock;
 
@@ -54,8 +55,15 @@ public class LendingProducerContract {
         return message(publisher.sendLendingReturned(lending));
     }
 
+    @PactVerifyProvider("a lending lost event")
+    public MessageAndMetadata lendingLost() throws JsonProcessingException {
+        final Lending lending = lending();
+        lending.markAsLost();
+        return message(publisher.sendLendingLost(lending));
+    }
+
     private static Lending lending() {
-        return new Lending(new Book("9789720706386", "title"), new ReaderDetails("2026/1", "manuel@gmail.com"), 15, 200);
+        return new Lending(new Book("9789720706386", "title"), new ReaderDetails("2026/1", "manuel@gmail.com"), UUID.randomUUID(), 15, 200);
     }
 
     private static MessageAndMetadata message(LendingViewAMQP event) throws JsonProcessingException {

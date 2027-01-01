@@ -8,6 +8,7 @@ import pt.psoft.g1.psoftg1.lendingmanagement.api.LendingViewAMQP;
 import pt.psoft.g1.psoftg1.lendingmanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.BookReadModel;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.LendingReadModel;
+import pt.psoft.g1.psoftg1.lendingmanagement.model.LendingStatus;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.ReaderReadModel;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.BookReadRepository;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingReadRepository;
@@ -17,6 +18,7 @@ import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Updates the read model with the data received from the other services. Data older than what the read model already has
@@ -51,10 +53,17 @@ public class LendingProjection {
     }
 
     public void apply(final LendingViewAMQP lending) {
+        final LendingStatus status = status(lending);
+        if (status == LendingStatus.LOST) {
+            required(lending.getBookCopyId(), "bookCopyId");
+            required(lending.getLostDate(), "lostDate");
+        }
         final LendingReadModel received = new LendingReadModel(required(lending.getLendingNumber(), "lendingNumber"),
                 findOrCreateBook(lending), findOrCreateReader(lending),
                 date(required(lending.getStartDate(), "startDate")), date(required(lending.getLimitDate(), "limitDate")),
-                date(lending.getReturnedDate()), lending.getFineValuePerDayInCents(),
+                date(lending.getReturnedDate()), status,
+                lending.getBookCopyId() == null ? null : UUID.fromString(lending.getBookCopyId()),
+                date(lending.getLostDate()), lending.getFineValuePerDayInCents(),
                 required(lending.getVersion(), "version"),
                 new ChangeStamp(lending.getModifiedAt(), lending.getModifiedBy()));
         final Optional<LendingReadModel> existing = lendingReadRepo.findById(received.getLendingNumber());
@@ -74,6 +83,13 @@ public class LendingProjection {
         return readerReadRepo.findById(required(lending.getReaderNumber(), "readerNumber"))
                 .orElseGet(() -> readerReadRepo.save(new ReaderReadModel(lending.getReaderNumber(),
                         required(lending.getReaderUsername(), "readerUsername"), null, null)));
+    }
+
+    private static LendingStatus status(final LendingViewAMQP lending) {
+        if (lending.getStatus() != null) {
+            return LendingStatus.valueOf(lending.getStatus());
+        }
+        return lending.getReturnedDate() == null ? LendingStatus.ACTIVE : LendingStatus.RETURNED;
     }
 
     private static <T> T required(final T value, final String field) {

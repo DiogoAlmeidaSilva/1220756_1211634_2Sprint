@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Writes the contracts to target/pacts. They are checked by LendingCDCConsumerIT and by the producers.
@@ -21,6 +22,7 @@ import java.util.Map;
 class LendingCDCDefinitionTest {
     private static final String BOOKS = "book_event-producer";
     private static final String LENDINGS = "lending_event-producer";
+    private static final UUID COPY = UUID.fromString("fdef7218-3f0a-4d3c-9b52-6a1f0c7f2e11");
 
     @Pact(provider = BOOKS, consumer = "lending_book_created-consumer")
     V4Pact bookCreated(MessagePactBuilder builder) {
@@ -43,6 +45,12 @@ class LendingCDCDefinitionTest {
                 lending().stringMatcher("returnedDate", "\\d{4}-\\d{2}-\\d{2}", "2026-01-20"));
     }
 
+    @Pact(provider = LENDINGS, consumer = "lending_lost-consumer")
+    V4Pact lendingLost(MessagePactBuilder builder) {
+        return pact(builder, "a lending lost event", lending().stringValue("status", "LOST")
+                .stringMatcher("lostDate", "\\d{4}-\\d{2}-\\d{2}", "2026-01-10"));
+    }
+
     @Test
     @PactTestFor(providerName = BOOKS, pactMethod = "bookCreated", providerType = ProviderType.ASYNCH, pactVersion = PactSpecVersion.V4)
     void testBookCreated(List<V4Interaction.AsynchronousMessage> messages) {
@@ -63,13 +71,21 @@ class LendingCDCDefinitionTest {
     void testLendingReturned(List<V4Interaction.AsynchronousMessage> messages) {
     }
 
+    @Test
+    @PactTestFor(providerName = LENDINGS, pactMethod = "lendingLost", providerType = ProviderType.ASYNCH, pactVersion = PactSpecVersion.V4)
+    void testLendingLost(List<V4Interaction.AsynchronousMessage> messages) {
+    }
+
     private static V4Pact pact(MessagePactBuilder builder, String description, PactDslJsonBody body) {
         return builder.expectsToReceive(description).withMetadata(Map.of("Content-Type", "application/json"))
                 .withContent(body).toPact();
     }
 
     private static PactDslJsonBody book() {
-        return new PactDslJsonBody().stringType("isbn", "6475803429671").stringType("title", "title");
+        final PactDslJsonBody book = new PactDslJsonBody().stringType("isbn", "6475803429671").stringType("title", "title");
+        book.minArrayLike("copies", 1).uuid("bookCopyId", COPY).stringMatcher("status", "IN_INVENTORY|LOST", "IN_INVENTORY")
+                .closeObject().closeArray();
+        return book;
     }
 
     private static PactDslJsonBody lending() {
@@ -78,6 +94,7 @@ class LendingCDCDefinitionTest {
                 .stringType("readerUsername", "manuel@gmail.com")
                 .stringMatcher("startDate", "\\d{4}-\\d{2}-\\d{2}", "2026-01-01")
                 .stringMatcher("limitDate", "\\d{4}-\\d{2}-\\d{2}", "2026-01-16")
-                .integerType("fineValuePerDayInCents", 200).integerType("version", 1);
+                .integerType("fineValuePerDayInCents", 200).integerType("version", 1)
+                .uuid("bookCopyId", COPY);
     }
 }

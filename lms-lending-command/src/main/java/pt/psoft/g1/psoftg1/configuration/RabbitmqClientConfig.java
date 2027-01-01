@@ -16,6 +16,7 @@ import pt.psoft.g1.psoftg1.replication.ReplicaEventsListener;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.replication.seed.BookCatalogSeeder;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
+import pt.psoft.g1.psoftg1.replication.seed.ReaderCatalogSeeder;
 import pt.psoft.g1.psoftg1.replication.seed.ReplicaStarter;
 import pt.psoft.g1.psoftg1.replication.seed.SeedClient;
 import pt.psoft.g1.psoftg1.replication.seed.SeedPageReader;
@@ -70,6 +71,7 @@ public class RabbitmqClientConfig {
             DirectExchange readersExchange, Queue replicaQueue) {
         return new Declarables(BindingBuilder.bind(replicaQueue).to(direct).with(LendingEvents.LENDING_CREATED),
                 BindingBuilder.bind(replicaQueue).to(direct).with(LendingEvents.LENDING_RETURNED),
+                BindingBuilder.bind(replicaQueue).to(direct).with(LendingEvents.LENDING_LOST),
                 BindingBuilder.bind(replicaQueue).to(booksExchange).with(BookEvents.BOOK_CREATED),
                 BindingBuilder.bind(replicaQueue).to(booksExchange).with(BookEvents.BOOK_UPDATED),
                 BindingBuilder.bind(replicaQueue).to(readersExchange).with(ReaderEvents.READER_CREATED),
@@ -108,5 +110,11 @@ public class RabbitmqClientConfig {
     public BookCatalogSeeder bookCatalogSeeder(RabbitTemplate rabbitTemplate, AmqpAdmin amqpAdmin,
             LendingReplicationService replicationService) {
         return new BookCatalogSeeder(rabbitTemplate, amqpAdmin, replicationService);
+    }
+
+    @Bean
+    public ReaderCatalogSeeder readerCatalogSeeder(RabbitTemplate rabbitTemplate, AmqpAdmin amqpAdmin,
+            LendingReplicationService replicationService) {
+        return new ReaderCatalogSeeder(rabbitTemplate, amqpAdmin, replicationService);
     }
 }

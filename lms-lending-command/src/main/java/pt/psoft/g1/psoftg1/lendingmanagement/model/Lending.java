@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.StaleObjectStateException;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.exceptions.ConflictException;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The {@code Lending} class associates a {@code Reader} and a {@code Book}.
@@ -94,6 +96,17 @@ public class Lending {
     @Getter
     private LocalDate returnedDate;
 
+    @Getter
+    private UUID bookCopyId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Getter
+    private LendingStatus status = LendingStatus.ACTIVE;
+
+    @Getter
+    private LocalDate lostDate;
+
     // optimistic-lock
     /**
      * Version of the object, to handle concurrency of accesses.
@@ -133,12 +146,14 @@ public class Lending {
      *
      * @param       book {@code Book} object, which should be retrieved from the database.
      * @param       readerDetails {@code Reader} object, which should be retrieved from the database.
+     * @param       bookCopyId identifier of the copy of the book that is lent.
      * @throws      NullPointerException if any of the arguments is {@code null}
      * */
-    public Lending(Book book, ReaderDetails readerDetails, int lendingDuration, int fineValuePerDayInCents){
+    public Lending(Book book, ReaderDetails readerDetails, UUID bookCopyId, int lendingDuration, int fineValuePerDayInCents){
         try {
             this.book = Objects.requireNonNull(book);
             this.readerDetails = Objects.requireNonNull(readerDetails);
+            this.bookCopyId = Objects.requireNonNull(bookCopyId);
         }catch (NullPointerException e){
             throw new IllegalArgumentException("Null objects passed to lending");
         }
@@ -165,6 +180,9 @@ public class Lending {
         if (this.returnedDate != null)
             throw new IllegalArgumentException("book has already been returned!");
 
+        if (this.status == LendingStatus.LOST)
+            throw new IllegalArgumentException("book has been reported as lost!");
+
         // check current version
         if (this.version != desiredVersion)
             throw new StaleObjectStateException("Object was already modified by another user", this.pk);
@@ -173,17 +191,29 @@ public class Lending {
             this.commentary = commentary;
 
         this.returnedDate = LocalDate.now();
+        this.status = LendingStatus.RETURNED;
+    }
+
+    public void markAsLost() {
+        if (this.status != LendingStatus.ACTIVE)
+            throw new ConflictException("Only an active lending can be reported as lost");
+        if (this.bookCopyId == null)
+            throw new ConflictException("Lending has no book copy");
+
+        this.status = LendingStatus.LOST;
+        this.lostDate = LocalDate.now();
     }
 
     /**
      * Creates the copy of a lending registered by another replica.
      */
-    public static Lending withNumber(String lendingNumber, Book book, ReaderDetails readerDetails,
+    public static Lending withNumber(String lendingNumber, Book book, ReaderDetails readerDetails, UUID bookCopyId,
                                      LocalDate startDate, LocalDate limitDate, int fineValuePerDayInCents) {
         final Lending lending = new Lending();
         lending.lendingNumber = new LendingNumber(lendingNumber);
         lending.book = book;
         lending.readerDetails = readerDetails;
+        lending.bookCopyId = bookCopyId;
         lending.startDate = startDate;
         lending.limitDate = limitDate;
         lending.fineValuePerDayInCents = fineValuePerDayInCents;
@@ -191,10 +221,12 @@ public class Lending {
     }
 
     /**
-     * Replaces the return data with the one received from another replica.
+     * Replaces the return or loss data with the one received from another replica.
      */
-    public void replaceReturn(LocalDate returnedDate, String commentary) {
+    public void replaceOutcome(LendingStatus status, LocalDate returnedDate, LocalDate lostDate, String commentary) {
+        this.status = status;
         this.returnedDate = returnedDate;
+        this.lostDate = lostDate;
         this.commentary = commentary;
     }
 
@@ -206,7 +238,9 @@ public class Lending {
      * past its limit date.
      */
     public int getDaysDelayed(){
-        if(this.returnedDate != null) {
+        if(this.status == LendingStatus.LOST) {
+            return Math.max((int) ChronoUnit.DAYS.between(this.limitDate, this.lostDate), 0);
+        }else if(this.returnedDate != null) {
             return Math.max((int) ChronoUnit.DAYS.between(this.limitDate, this.returnedDate), 0);
         }else{
             return Math.max((int) ChronoUnit.DAYS.between(this.limitDate, LocalDate.now()), 0);
@@ -215,7 +249,7 @@ public class Lending {
 
     private void setDaysUntilReturn(){
         int daysUntilReturn = (int) ChronoUnit.DAYS.between(LocalDate.now(), this.limitDate);
-        if(this.returnedDate != null || daysUntilReturn < 0){
+        if(this.status != LendingStatus.ACTIVE || daysUntilReturn < 0){
             this.daysUntilReturn = null;
         }else{
             this.daysUntilReturn = daysUntilReturn;
@@ -284,6 +318,7 @@ public class Lending {
         lending.limitDate = startDate.plusDays(lendingDuration);
         lending.fineValuePerDayInCents = fineValuePerDayInCents;
         lending.returnedDate = returnedDate;
+        lending.status = returnedDate == null ? LendingStatus.ACTIVE : LendingStatus.RETURNED;
         return lending;
 
     }

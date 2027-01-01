@@ -11,6 +11,7 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
+import pt.psoft.g1.psoftg1.shared.model.LendingEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 
 import java.nio.charset.StandardCharsets;
@@ -37,6 +38,8 @@ public class ReaderEventsListener {
             switch (type) {
                 case ReaderEvents.READER_CREATED, ReaderEvents.READER_UPDATED ->
                         replicationService.apply(objectMapper.readValue(json, ReaderViewAMQP.class));
+                case LendingEvents.LENDING_LOST ->
+                        replicationService.apply(objectMapper.readValue(json, LendingLostAMQP.class));
                 default -> throw new IllegalArgumentException("Unknown event type " + type);
             }
         } catch (DataIntegrityViolationException e) {

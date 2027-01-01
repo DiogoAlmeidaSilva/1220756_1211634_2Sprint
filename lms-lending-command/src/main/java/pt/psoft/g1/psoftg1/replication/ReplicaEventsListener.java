@@ -38,7 +38,7 @@ public class ReplicaEventsListener {
         final String json = new String(message.getBody(), StandardCharsets.UTF_8);
         try {
             switch (type) {
-                case LendingEvents.LENDING_CREATED, LendingEvents.LENDING_RETURNED ->
+                case LendingEvents.LENDING_CREATED, LendingEvents.LENDING_RETURNED, LendingEvents.LENDING_LOST ->
                         replicationService.apply(objectMapper.readValue(json, LendingViewAMQP.class));
                 case BookEvents.BOOK_CREATED, BookEvents.BOOK_UPDATED ->
                         replicationService.apply(objectMapper.readValue(json, BookViewAMQP.class));

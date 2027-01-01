@@ -43,6 +43,7 @@ public class SeedClient {
         do {
             page = request(new SeedRequest(after));
             page.readers().forEach(consumer);
+            page.blocks().forEach(replicationService::apply);
             if (!page.last())
                 after = page.readers().getLast().getReaderNumber();
         } while (!page.last());

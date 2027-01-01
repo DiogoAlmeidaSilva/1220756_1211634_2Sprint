@@ -62,6 +62,7 @@ class LendingQueryTest {
 
     @Autowired RabbitTemplate template;
     @Autowired AmqpAdmin admin;
+    @Autowired Queue lendingsDeadLetterQueue;
     @Autowired MockMvc mvc;
     @Autowired LendingReadRepository repository;
     @Autowired LendingProjection projection;
@@ -108,7 +109,7 @@ class LendingQueryTest {
         send(LendingEvents.EXCHANGE, LendingEvents.LENDING_CREATED, "{\"lendingNumber\":\"2026/1\"}");
         send(LendingEvents.EXCHANGE, LendingEvents.LENDING_CREATED, json(NUMBER, 0, TODAY, null));
         await(NUMBER, lending -> true);
-        assertNotNull(template.receive("LMS.lendings.query_test.dlq", 5000));
+        assertNotNull(template.receive(lendingsDeadLetterQueue.getName(), 5000));
         assertTrue(repository.findById("2026/1").isEmpty());
     }
 

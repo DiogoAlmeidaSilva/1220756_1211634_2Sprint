@@ -22,7 +22,7 @@ public interface SpringDataLendingRepository extends LendingRepository, JpaRepos
             "FROM Lending l " +
                 "JOIN ReaderDetails r ON l.readerDetails.pk = r.pk " +
             "WHERE r.readerNumber = :readerNumber " +
-                "AND l.returnedDate IS NULL")
+                "AND l.status = pt.psoft.g1.psoftg1.lendingmanagement.model.LendingStatus.ACTIVE")
     List<Lending> listOutstandingByReaderNumber(@Param("readerNumber") String readerNumber);
 
     @Override

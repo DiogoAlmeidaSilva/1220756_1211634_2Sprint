@@ -6,11 +6,14 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
 import pt.psoft.g1.psoftg1.authormanagement.repositories.AuthorRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.bookmanagement.model.BookCopy;
+import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookCopyRepository;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
@@ -19,10 +22,12 @@ import pt.psoft.g1.psoftg1.shared.model.Photo;
 import pt.psoft.g1.psoftg1.shared.repositories.PhotoRepository;
 import pt.psoft.g1.psoftg1.shared.services.ForbiddenNameService;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -30,6 +35,7 @@ import java.util.Optional;
 @PropertySource({ "classpath:config/library.properties" })
 @Order(2)
 public class Bootstrapper implements CommandLineRunner {
+    private static final int INITIAL_COPIES = 3;
     @Value("${lendingDurationInDays}")
     private int lendingDurationInDays;
     @Value("${fineValuePerDayInCents}")
@@ -37,6 +43,7 @@ public class Bootstrapper implements CommandLineRunner {
 
     private final GenreRepository genreRepository;
     private final BookRepository bookRepository;
+    private final BookCopyRepository bookCopyRepository;
     private final AuthorRepository authorRepository;
     private final PhotoRepository photoRepository;
 
@@ -48,6 +55,7 @@ public class Bootstrapper implements CommandLineRunner {
         createAuthors();
         createGenres();
         createBooks();
+        createBookCopies();
         loadForbiddenNames();
         createPhotos();
     }
@@ -319,6 +327,19 @@ public class Bootstrapper implements CommandLineRunner {
                         genre.get(), authors, null);
 
                 bookRepository.save(book);
+            }
+        }
+    }
+
+    // every replica creates these books on its own, so the copies need the same ids in all of them
+    private void createBookCopies() {
+        for (Book book : bookRepository.findAllAfter("", Pageable.unpaged())) {
+            final String isbn = book.getIsbn();
+            if (!bookCopyRepository.findByIsbn(isbn).isEmpty())
+                continue;
+            for (int number = 1; number <= INITIAL_COPIES; number++) {
+                final String name = isbn + "-" + number;
+                bookCopyRepository.save(new BookCopy(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), isbn));
             }
         }
     }

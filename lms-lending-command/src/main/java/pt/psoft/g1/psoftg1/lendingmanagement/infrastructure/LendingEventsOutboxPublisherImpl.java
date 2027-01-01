@@ -25,6 +25,11 @@ public class LendingEventsOutboxPublisherImpl implements LendingEventsPublisher 
         return send(lending, LendingEvents.LENDING_RETURNED);
     }
 
+    @Override
+    public LendingViewAMQP sendLendingLost(Lending lending) {
+        return send(lending, LendingEvents.LENDING_LOST);
+    }
+
     private LendingViewAMQP send(Lending lending, String type) {
         final LendingViewAMQP event = mapper.toLendingViewAMQP(lending);
         outbox.add(type, event);

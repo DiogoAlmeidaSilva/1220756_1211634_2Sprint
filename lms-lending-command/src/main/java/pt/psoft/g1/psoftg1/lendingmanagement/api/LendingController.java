@@ -80,4 +80,15 @@ public class LendingController {
                 .eTag(Long.toString(lending.getVersion()))
                 .body(lendingViewMapper.toLendingView(lending));
     }
+
+    @Operation(summary = "Reports the loss of the book copy of a lending")
+    @PostMapping(value = "/{year}/{seq}/loss")
+    public ResponseEntity<LendingView> reportLoss(@PathVariable("year") final Integer year,
+            @PathVariable("seq") final Long seq) {
+        final var lending = lendingCommandService.reportLoss(year + "/" + seq);
+        return ResponseEntity.accepted()
+                .contentType(MediaType.parseMediaType("application/hal+json"))
+                .eTag(Long.toString(lending.getVersion()))
+                .body(lendingViewMapper.toLendingView(lending));
+    }
 }

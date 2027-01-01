@@ -32,7 +32,8 @@ class LendingCDCConsumerIT {
     }
 
     @ParameterizedTest
-    @CsvSource({ "lending_created-consumer,LENDING_CREATED", "lending_returned-consumer,LENDING_RETURNED" })
+    @CsvSource({ "lending_created-consumer,LENDING_CREATED", "lending_returned-consumer,LENDING_RETURNED",
+            "lending_lost-consumer,LENDING_LOST" })
     void readsLendingEvents(String consumer, String type) {
         receive(consumer + "-lending_event-producer.json", type);
         verify(service).apply(argThat((LendingViewAMQP event) -> "2026/1".equals(event.getLendingNumber())));
