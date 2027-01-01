@@ -15,7 +15,16 @@ public interface GenreRepository {
 
     Iterable<Genre> findAll();
 
+    /** Only finds genres in use, not the ones merged into another. */
     Optional<Genre> findByString(String genreName);
+
+    /** Also finds the genres merged into another. */
+    Optional<Genre> findByName(String genreName);
+
+    /** Stops the changes that use these genres until the end of the transaction. */
+    List<Genre> lockByNames(List<String> genreNames);
+
+    List<Genre> findMerged();
 
     Genre save(Genre genre);
 

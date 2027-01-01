@@ -7,6 +7,8 @@ import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergedAMQP;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
@@ -22,6 +24,7 @@ public class SeedClient {
     private final Queue seedQueue;
     private final ReplicaIdentity replica;
     private final ReaderReplicationService replicationService;
+    private final GenreMergeService genreMergeService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public int countReadyReplicas() {
@@ -30,14 +33,14 @@ public class SeedClient {
     }
 
     public void copyEverything() {
-        copy(replicationService::apply);
+        copy(replicationService::apply, genreMergeService::apply);
     }
 
     public void copyAndPublishEverything() {
-        copy(replicationService::applyAndPublish);
+        copy(replicationService::applyAndPublish, genreMergeService::applyAndPublish);
     }
 
-    private void copy(Consumer<ReaderViewAMQP> consumer) {
+    private void copy(Consumer<ReaderViewAMQP> consumer, Consumer<GenreMergedAMQP> mergeConsumer) {
         SeedPage page;
         String after = "";
         do {
@@ -46,6 +49,10 @@ public class SeedClient {
             if (!page.last())
                 after = page.readers().getLast().getReaderNumber();
         } while (!page.last());
+
+        // After the readers, so that only the ones unknown to the other replica still have to be changed
+        if (page.genreMerges() != null)
+            page.genreMerges().forEach(mergeConsumer);
     }
 
     private SeedPage request(SeedRequest request) {

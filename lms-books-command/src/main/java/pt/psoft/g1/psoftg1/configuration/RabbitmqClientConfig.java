@@ -1,6 +1,7 @@
 package pt.psoft.g1.psoftg1.configuration;
 
 import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -12,6 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookRabbitmqController;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
@@ -21,6 +23,7 @@ import pt.psoft.g1.psoftg1.replication.seed.SeedPageReader;
 import pt.psoft.g1.psoftg1.replication.seed.SeedRequestListener;
 import pt.psoft.g1.psoftg1.shared.model.AuthorEvents;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
+import pt.psoft.g1.psoftg1.shared.model.GenreEvents;
 
 import java.time.Duration;
 
@@ -58,7 +61,20 @@ public class RabbitmqClientConfig {
         return new Declarables(BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_CREATED),
                 BindingBuilder.bind(replicaQueue).to(direct).with(AuthorEvents.AUTHOR_UPDATED),
                 BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_CREATED),
-                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_UPDATED));
+                BindingBuilder.bind(replicaQueue).to(direct).with(BookEvents.BOOK_UPDATED),
+                BindingBuilder.bind(replicaQueue).to(direct).with(GenreEvents.GENRE_MERGED));
+    }
+
+    // Read by lms-reader-command, but also declared here, so that no merge is lost if it has never started
+    @Bean
+    public Queue readersGenreMergesQueue() {
+        return QueueBuilder.durable(GenreEvents.READERS_QUEUE).deadLetterExchange("")
+                .deadLetterRoutingKey(GenreEvents.READERS_DEAD_LETTER_QUEUE).singleActiveConsumer().build();
+    }
+
+    @Bean
+    public Binding readersGenreMergesBinding(DirectExchange direct, Queue readersGenreMergesQueue) {
+        return BindingBuilder.bind(readersGenreMergesQueue).to(direct).with(GenreEvents.GENRE_MERGED);
     }
 
     @Bean
@@ -68,8 +84,8 @@ public class RabbitmqClientConfig {
 
     @Bean
     public BookRabbitmqController bookRabbitmqController(CatalogReplicationService replicationService,
-            QueueBarrier barrier) {
-        return new BookRabbitmqController(replicationService, barrier);
+            GenreMergeService genreMergeService, QueueBarrier barrier) {
+        return new BookRabbitmqController(replicationService, genreMergeService, barrier);
     }
 
     @Bean
@@ -79,8 +95,9 @@ public class RabbitmqClientConfig {
 
     @Bean
     public SeedClient seedClient(RabbitTemplate rabbitTemplate, AmqpAdmin amqpAdmin, Queue seedQueue,
-            ReplicaIdentity replica, CatalogReplicationService replicationService) {
-        return new SeedClient(rabbitTemplate, amqpAdmin, seedQueue, replica, replicationService);
+            ReplicaIdentity replica, CatalogReplicationService replicationService,
+            GenreMergeService genreMergeService) {
+        return new SeedClient(rabbitTemplate, amqpAdmin, seedQueue, replica, replicationService, genreMergeService);
     }
 
     @Bean

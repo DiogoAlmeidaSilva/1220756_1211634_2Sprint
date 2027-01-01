@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.outbox.Outbox;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
@@ -14,14 +15,17 @@ import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 import pt.psoft.g1.psoftg1.shared.repositories.PhotoRepository;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class ReaderReplicationService {
     private final ReaderRepository readerRepository;
     private final GenreRepository genreRepository;
+    private final GenreMergeService genreMergeService;
     private final PhotoRepository photoRepository;
     private final PhotoTransfer photoTransfer;
     private final Outbox outbox;
@@ -60,11 +64,12 @@ public class ReaderReplicationService {
     }
 
     private List<Genre> findInterests(List<String> names) {
-        final List<Genre> interests = new ArrayList<>();
+        genreRepository.lockForUse(names);
+        // Two of the names can be the same genre after a merge
+        final Set<Genre> interests = new LinkedHashSet<>();
         for (String name : names)
-            interests.add(genreRepository.findByString(name)
-                    .orElseGet(() -> genreRepository.save(new Genre(name))));
-        return interests;
+            interests.add(genreMergeService.findOrCreate(name));
+        return new ArrayList<>(interests);
     }
 
     private void replacePhoto(ReaderDetails reader, PhotoAMQP newPhoto, ChangeStamp stamp) {

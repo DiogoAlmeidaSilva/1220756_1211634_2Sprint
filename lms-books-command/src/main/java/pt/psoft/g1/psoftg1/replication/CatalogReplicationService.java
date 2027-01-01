@@ -9,8 +9,7 @@ import pt.psoft.g1.psoftg1.authormanagement.repositories.AuthorRepository;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookViewAMQP;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
-import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
-import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.outbox.Outbox;
 import pt.psoft.g1.psoftg1.shared.model.AuthorEvents;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
@@ -27,7 +26,7 @@ import java.util.Optional;
 public class CatalogReplicationService {
     private final BookRepository bookRepository;
     private final AuthorRepository authorRepository;
-    private final GenreRepository genreRepository;
+    private final GenreMergeService genreMergeService;
     private final PhotoRepository photoRepository;
     private final PhotoTransfer photoTransfer;
     private final Outbox outbox;
@@ -37,7 +36,7 @@ public class CatalogReplicationService {
         final Optional<Book> existing = bookRepository.findByIsbn(event.getIsbn());
         if (existing.isEmpty()) {
             final Book book = new Book(event.getIsbn(), event.getTitle(), event.getDescription(),
-                    findGenre(event.getGenre()), findAuthors(event.getAuthorIds()), fileNameOf(event.getPhoto()));
+                    genreMergeService.findOrCreate(event.getGenre()), findAuthors(event.getAuthorIds()), fileNameOf(event.getPhoto()));
             book.markCreated(event.contentStamp(), event.getPhotoStamp());
             bookRepository.save(book);
             photoTransfer.store(event.getPhoto());
@@ -48,8 +47,8 @@ public class CatalogReplicationService {
         final boolean newContent = event.contentStamp().isNewerThan(book.getContentStamp());
         final boolean newPhoto = event.getPhotoStamp().isNewerThan(book.getPhotoStamp());
         if (newContent)
-            book.replaceContent(event.getTitle(), event.getDescription(), findGenre(event.getGenre()),
-                    findAuthors(event.getAuthorIds()), event.contentStamp());
+            book.replaceContent(event.getTitle(), event.getDescription(),
+                    genreMergeService.findOrCreate(event.getGenre()), findAuthors(event.getAuthorIds()), event.contentStamp());
         if (newPhoto)
             replacePhoto(book, event.getPhoto(), event.getPhotoStamp());
         return newContent || newPhoto;
@@ -95,10 +94,6 @@ public class CatalogReplicationService {
             authors.add(authorRepository.findByAuthorNumber(number)
                     .orElseThrow(() -> new IllegalArgumentException("Unknown author " + number)));
         return authors;
-    }
-
-    private Genre findGenre(String genre) {
-        return genreRepository.findByString(genre).orElseGet(() -> genreRepository.save(new Genre(genre)));
     }
 
     private void replacePhoto(EntityWithPhoto entity, PhotoAMQP newPhoto, ChangeStamp stamp) {

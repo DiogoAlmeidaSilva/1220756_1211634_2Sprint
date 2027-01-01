@@ -11,7 +11,10 @@ import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 import pt.psoft.g1.psoftg1.shared.model.EntityWithPhoto;
 import pt.psoft.g1.psoftg1.shared.model.Name;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "READER_DETAILS")
@@ -164,6 +167,14 @@ public class ReaderDetails extends EntityWithPhoto {
         setThirdPartySharingConsent(thirdParty);
         setInterestList(interestList);
         this.contentStamp = stamp;
+    }
+
+    public void replaceInterest(Genre redundant, Genre replacement, String mergedBy) {
+        final Set<Genre> interests = new LinkedHashSet<>();
+        for (Genre interest : interestList)
+            interests.add(interest == redundant ? replacement : interest);
+        this.interestList = new ArrayList<>(interests);
+        this.contentStamp = contentStamp.mergedBy(mergedBy);
     }
 
     public void removePhoto(long desiredVersion, String changedBy) {

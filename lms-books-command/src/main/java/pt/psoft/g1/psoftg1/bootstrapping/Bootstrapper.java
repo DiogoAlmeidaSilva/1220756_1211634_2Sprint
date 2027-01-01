@@ -100,23 +100,23 @@ public class Bootstrapper implements CommandLineRunner {
     }
 
     private void createGenres() {
-        if (genreRepository.findByString("Fantasia").isEmpty()) {
+        if (genreRepository.findByName("Fantasia").isEmpty()) {
             final Genre g1 = new Genre("Fantasia");
             genreRepository.save(g1);
         }
-        if (genreRepository.findByString("Informação").isEmpty()) {
+        if (genreRepository.findByName("Informação").isEmpty()) {
             final Genre g2 = new Genre("Informação");
             genreRepository.save(g2);
         }
-        if (genreRepository.findByString("Romance").isEmpty()) {
+        if (genreRepository.findByName("Romance").isEmpty()) {
             final Genre g3 = new Genre("Romance");
             genreRepository.save(g3);
         }
-        if (genreRepository.findByString("Infantil").isEmpty()) {
+        if (genreRepository.findByName("Infantil").isEmpty()) {
             final Genre g4 = new Genre("Infantil");
             genreRepository.save(g4);
         }
-        if (genreRepository.findByString("Thriller").isEmpty()) {
+        if (genreRepository.findByName("Thriller").isEmpty()) {
             final Genre g5 = new Genre("Thriller");
             genreRepository.save(g5);
         }

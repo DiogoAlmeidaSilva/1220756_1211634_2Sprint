@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookRabbitmqController;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
 
@@ -35,6 +36,9 @@ public class BooksCDCDefinitionTest {
 
   @MockBean
   CatalogReplicationService replicationService;
+
+  @MockBean
+  GenreMergeService genreMergeService;
 
   @MockBean
   QueueBarrier barrier;

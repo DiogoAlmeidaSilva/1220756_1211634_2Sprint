@@ -1,0 +1,77 @@
+{
+  "consumer": {
+    "name": "reader_genre_merged-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReadersCDCDefinitionTest.readsGenreMerged(List)"
+      },
+      "contents": {
+        "content": {
+          "mergedAt": 1767000000000,
+          "mergedBy": "books-replica",
+          "redundantGenre": "Sci-Fi",
+          "targetGenre": "Science Fiction"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a genre merged event",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.mergedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.mergedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.redundantGenre": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.targetGenre": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "GENRE_MERGED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "genre_event-producer"
+  }
+}

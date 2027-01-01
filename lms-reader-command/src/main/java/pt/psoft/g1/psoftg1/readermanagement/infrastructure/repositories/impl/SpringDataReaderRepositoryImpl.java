@@ -1,9 +1,12 @@
 package pt.psoft.g1.psoftg1.readermanagement.infrastructure.repositories.impl;
 
+import jakarta.persistence.LockModeType;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 
@@ -30,6 +33,11 @@ public interface SpringDataReaderRepositoryImpl extends ReaderRepository, JpaRep
     }
 
     Optional<ReaderDetails> findFirstByUsernameOrderByReaderNumberReaderNumber(String username);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM ReaderDetails r WHERE :genre MEMBER OF r.interestList")
+    List<ReaderDetails> lockByInterest(@Param("genre") Genre genre);
 
     @Override
     @Query("SELECT r FROM ReaderDetails r WHERE r.readerNumber.readerNumber > :readerNumber "

@@ -7,6 +7,7 @@ import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
+import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergeListener;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderEventsListener;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 
@@ -31,6 +32,7 @@ public class ReplicaStarter implements CommandLineRunner {
         replica.markInitialized();
         listeners.getListenerContainer(ReaderEventsListener.ID).start();
         listeners.getListenerContainer(SeedRequestListener.ID).start();
+        listeners.getListenerContainer(GenreMergeListener.ID).start();
         ready = true;
     }
 

@@ -99,6 +99,11 @@ public class Book extends EntityWithPhoto {
         changePhoto(null, changedBy);
     }
 
+    public void moveToGenre(Genre genre, String mergedBy) {
+        setGenre(genre);
+        this.contentStamp = contentStamp.mergedBy(mergedBy);
+    }
+
     public void replaceContent(String title, String description, Genre genre, List<Author> authors,
             ChangeStamp stamp) {
         setTitle(title);

@@ -136,6 +136,7 @@ public class ReaderServiceImpl implements ReaderService {
             return new ArrayList<>();
         }
 
+        genreRepo.lockForUse(interestList);
         List<Genre> genreList = new ArrayList<>();
         for(String interest : new LinkedHashSet<>(interestList)) {
             Optional<Genre> optGenre = genreRepo.findByString(interest);

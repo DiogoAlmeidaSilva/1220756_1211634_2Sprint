@@ -34,3 +34,22 @@ Running:
     (7 rows)
     postgres=# exit
 > docker compose up
+
+Merging genres:
+> POST /api/genres/merge (librarian)
+> { "redundantGenre": "Sci-Fi", "targetGenre": "Science Fiction" }
+Moves every book of the redundant genre to the target one and answers how many were changed. In the same transaction it
+stores a BOOK_UPDATED event for each book, for the other replicas, lms-books-query and lms-lending, and then a
+GENRE_MERGED event, with which lms-reader-command changes the interests of the readers shortly after.
+The redundant genre can no longer be used. Its row is kept in the table GENRE with the name of its replacement, so that
+late events do not create it again. Repeating the same request changes nothing. If two replicas merge the same two
+genres in opposite directions at the same time, the oldest merge is kept.
+Known limitation: if two replicas merge the same genre into different ones at about the same time (A into B and A into C),
+they all keep the oldest merge, but the books and the interests already moved by the other one stay in its target. To
+correct it, change the genre of those books and the interests of those readers.
+
+Contract of GENRE_MERGED (Pact):
+> cd ../lms-reader-command && mvn test -Dtest=ReadersCDCDefinitionTest
+> cp target/pacts/reader_genre_merged-consumer-genre_event-producer.json ../lms-books-command/src/test/resources/pacts/
+> cd ../lms-books-command && mvn verify -DskipITs=false -Dtest=GenreTest -Dit.test=GenreMergeProducerCDCIT
+lms-reader-command writes the contract and lms-books-command checks it. Copy the file only when the contract changes.

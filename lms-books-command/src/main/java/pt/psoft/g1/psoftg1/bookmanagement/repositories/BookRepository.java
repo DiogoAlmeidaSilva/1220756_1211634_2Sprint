@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.bookmanagement.services.BookCountDTO;
 
 import java.time.LocalDate;
@@ -18,6 +19,9 @@ public interface BookRepository {
     Optional<Book> findByIsbn(@Param("isbn") String isbn);
 
 //    Page<BookCountDTO> findTop5BooksLent(@Param("oneYearAgo") LocalDate oneYearAgo, Pageable pageable);
+
+    /** Stops the changes to these books until the end of the transaction. */
+    List<Book> lockByGenre(Genre genre);
 
     List<Book> findAllAfter(String isbn, Pageable limit);
 

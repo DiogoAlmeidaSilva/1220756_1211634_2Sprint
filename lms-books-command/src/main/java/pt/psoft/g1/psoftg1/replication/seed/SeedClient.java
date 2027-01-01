@@ -9,6 +9,8 @@ import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import pt.psoft.g1.psoftg1.authormanagement.api.AuthorViewAMQP;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookViewAMQP;
+import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergedAMQP;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
 import pt.psoft.g1.psoftg1.replication.seed.SeedRequest.Kind;
@@ -25,6 +27,7 @@ public class SeedClient {
     private final Queue seedQueue;
     private final ReplicaIdentity replica;
     private final CatalogReplicationService replicationService;
+    private final GenreMergeService genreMergeService;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String copyId = UUID.randomUUID().toString();
 
@@ -34,14 +37,16 @@ public class SeedClient {
     }
 
     public void copyEverything() {
-        copy(replicationService::apply, replicationService::apply);
+        copy(replicationService::apply, replicationService::apply, genreMergeService::apply);
     }
 
     public void copyAndPublishEverything() {
-        copy(replicationService::applyAndPublish, replicationService::applyAndPublish);
+        copy(replicationService::applyAndPublish, replicationService::applyAndPublish,
+                genreMergeService::applyAndPublish);
     }
 
-    private void copy(Consumer<AuthorViewAMQP> authorConsumer, Consumer<BookViewAMQP> bookConsumer) {
+    private void copy(Consumer<AuthorViewAMQP> authorConsumer, Consumer<BookViewAMQP> bookConsumer,
+            Consumer<GenreMergedAMQP> mergeConsumer) {
         SeedPage page;
         String after = "0";
         do {
@@ -59,6 +64,10 @@ public class SeedClient {
             if (!page.last())
                 after = page.books().getLast().getIsbn();
         } while (!page.last());
+
+        // After the books, so that only the ones unknown to the other replica still have to be moved
+        if (page.genreMerges() != null)
+            page.genreMerges().forEach(mergeConsumer);
     }
 
     private SeedPage request(Kind kind, String after) {

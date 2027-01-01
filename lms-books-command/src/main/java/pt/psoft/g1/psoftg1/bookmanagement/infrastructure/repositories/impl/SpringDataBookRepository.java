@@ -1,11 +1,14 @@
 package pt.psoft.g1.psoftg1.bookmanagement.infrastructure.repositories.impl;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Book;
+import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.bookmanagement.services.BookCountDTO;
 import pt.psoft.g1.psoftg1.bookmanagement.model.Isbn;
 import pt.psoft.g1.psoftg1.bookmanagement.repositories.BookRepository;
@@ -24,6 +27,11 @@ public interface SpringDataBookRepository extends BookRepository, JpaRepository<
 //            + "JOIN Lending l ON l.book = b " + "WHERE l.startDate > :oneYearAgo " + "GROUP BY b "
 //            + "ORDER BY COUNT(l) DESC")
 //    Page<BookCountDTO> findTop5BooksLent(@Param("oneYearAgo") LocalDate oneYearAgo, Pageable pageable);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Book b WHERE b.genre = :genre")
+    List<Book> lockByGenre(@Param("genre") Genre genre);
 
     @Override
     @Query("SELECT b FROM Book b WHERE b.isbn.isbn > :isbn ORDER BY b.isbn.isbn")

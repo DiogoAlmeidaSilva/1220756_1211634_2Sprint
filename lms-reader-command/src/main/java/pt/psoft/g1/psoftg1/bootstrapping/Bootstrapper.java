@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderNumber;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
@@ -21,6 +22,7 @@ import java.util.List;
 @Order(2)
 public class Bootstrapper implements CommandLineRunner {
     private final GenreRepository genreRepository;
+    private final GenreMergeService genreMergeService;
     private final ReaderRepository readerRepository;
     private final ForbiddenNameService forbiddenNameService;
 
@@ -34,7 +36,7 @@ public class Bootstrapper implements CommandLineRunner {
 
     private void createGenres() {
         for (String genre : List.of("Fantasia", "Informação", "Romance", "Infantil", "Thriller")) {
-            if (genreRepository.findByString(genre).isEmpty())
+            if (genreRepository.findByName(genre).isEmpty())
                 genreRepository.save(new Genre(genre));
         }
     }
@@ -44,7 +46,7 @@ public class Bootstrapper implements CommandLineRunner {
         if (readerRepository.findByReaderNumber(number.toString()).isPresent())
             return;
 
-        final List<Genre> interests = List.of(genreRepository.findByString("Fantasia").orElseThrow());
+        final List<Genre> interests = List.of(genreMergeService.findOrCreate("Fantasia"));
         final ReaderDetails manuel = new ReaderDetails(number, "manuel@gmail.com", "Manuel Sarapinto das Coives",
                 "2000-01-01", "919191919", true, false, false, null, interests);
         readerRepository.save(manuel);

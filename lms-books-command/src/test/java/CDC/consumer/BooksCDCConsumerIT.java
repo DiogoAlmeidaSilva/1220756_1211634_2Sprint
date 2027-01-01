@@ -13,6 +13,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookRabbitmqController;
 import pt.psoft.g1.psoftg1.bookmanagement.api.BookViewAMQP;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.replication.CatalogReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
 import pt.psoft.g1.psoftg1.shared.model.BookEvents;
@@ -36,6 +37,9 @@ public class BooksCDCConsumerIT {
 
   @MockBean
   CatalogReplicationService replicationService;
+
+  @MockBean
+  GenreMergeService genreMergeService;
 
   @MockBean
   QueueBarrier barrier;

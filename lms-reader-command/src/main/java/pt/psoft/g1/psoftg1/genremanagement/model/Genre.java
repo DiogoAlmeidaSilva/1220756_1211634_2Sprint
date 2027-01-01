@@ -18,6 +18,20 @@ public class Genre {
     @Getter
     String genre;
 
+    /**
+     * Name of the genre that replaced this one, or null while this one is in use. A merged genre is kept, so that late
+     * events and the bootstrap do not create it again.
+     */
+    @Column(length = GENRE_MAX_LENGTH)
+    @Getter
+    private String mergedInto;
+
+    @Getter
+    private Long mergedAt;
+
+    @Getter
+    private String mergedBy;
+
     protected Genre() {
     }
 
@@ -33,6 +47,20 @@ public class Genre {
         if (genre.length() > GENRE_MAX_LENGTH)
             throw new IllegalArgumentException("Genre has a maximum of 4096 characters");
         this.genre = genre;
+    }
+
+    public boolean isMerged() {
+        return mergedInto != null;
+    }
+
+    public void mergeInto(String target, Long mergedAt, String mergedBy) {
+        this.mergedInto = target;
+        this.mergedAt = mergedAt;
+        this.mergedBy = mergedBy;
+    }
+
+    public void undoMerge() {
+        mergeInto(null, null, null);
     }
 
     public String toString() {

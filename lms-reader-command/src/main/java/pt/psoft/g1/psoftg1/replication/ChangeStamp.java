@@ -36,6 +36,15 @@ public class ChangeStamp {
         return new ChangeStamp(version + 1, System.currentTimeMillis(), replicaId);
     }
 
+    /**
+     * For a genre merge, which changes many readers at once. It keeps the time of the last change made by a user, so that it
+     * does not replace a change that a user made to the same version in another replica. That replica moves its own copy
+     * when it receives the merge.
+     */
+    public ChangeStamp mergedBy(String replicaId) {
+        return new ChangeStamp(version + 1, modifiedAt, replicaId);
+    }
+
     public boolean isNewerThan(ChangeStamp other) {
         return ORDER.compare(this, other) > 0;
     }

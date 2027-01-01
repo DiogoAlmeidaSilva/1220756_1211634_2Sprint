@@ -9,8 +9,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergedAMQP;
+import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
+import pt.psoft.g1.psoftg1.shared.model.GenreEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 
 import java.nio.charset.StandardCharsets;
@@ -21,6 +24,7 @@ public class ReaderEventsListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReaderEventsListener.class);
 
     private final ReaderReplicationService replicationService;
+    private final GenreMergeService genreMergeService;
     private final QueueBarrier barrier;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -34,18 +38,24 @@ public class ReaderEventsListener {
         final String type = message.getMessageProperties().getReceivedRoutingKey();
         final String json = new String(message.getBody(), StandardCharsets.UTF_8);
         try {
-            switch (type) {
-                case ReaderEvents.READER_CREATED, ReaderEvents.READER_UPDATED ->
-                        replicationService.apply(objectMapper.readValue(json, ReaderViewAMQP.class));
-                default -> throw new IllegalArgumentException("Unknown event type " + type);
+            try {
+                apply(type, json);
+            } catch (DataIntegrityViolationException e) {
+                // The seed can have stored the same reader or genre, so the event is tried again once
+                apply(type, json);
             }
-        } catch (DataIntegrityViolationException e) {
-            // The seed can be storing the same reader, so the event is tried again once
-            if (!Boolean.TRUE.equals(message.getMessageProperties().getRedelivered()))
-                throw e;
+        } catch (JsonProcessingException | IllegalArgumentException | DataIntegrityViolationException e) {
             throw reject(type, e);
-        } catch (JsonProcessingException | IllegalArgumentException e) {
-            throw reject(type, e);
+        }
+    }
+
+    private void apply(String type, String json) throws JsonProcessingException {
+        switch (type) {
+            case ReaderEvents.READER_CREATED, ReaderEvents.READER_UPDATED ->
+                    replicationService.apply(objectMapper.readValue(json, ReaderViewAMQP.class));
+            case GenreEvents.GENRE_MERGED ->
+                    genreMergeService.apply(objectMapper.readValue(json, GenreMergedAMQP.class));
+            default -> throw new IllegalArgumentException("Unknown event type " + type);
         }
     }
 
