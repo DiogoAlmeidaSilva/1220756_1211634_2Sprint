@@ -6,8 +6,9 @@ import jakarta.persistence.criteria.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.util.StringUtils;
 import pt.psoft.g1.psoftg1.authormanagement.model.Author;
@@ -23,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public interface SpringDataBookRepository extends BookRepository, BookRepoCustom, CrudRepository<Book, Isbn> {
+public interface SpringDataBookRepository extends BookRepository, BookRepoCustom, JpaRepository<Book, Isbn> {
 
     @Query("SELECT b " + "FROM Book b " + "WHERE b.isbn.isbn = :isbn")
     Optional<Book> findByIsbn(@Param("isbn") String isbn);
@@ -53,6 +54,15 @@ public interface SpringDataBookRepository extends BookRepository, BookRepoCustom
             + "JOIN AUTHOR a on BOOK_AUTHORS.AUTHORS_AUTHOR_NUMBER = a.AUTHOR_NUMBER "
             + "WHERE a.AUTHOR_NUMBER = :authorNumber ", nativeQuery = true)
     List<Book> findBooksByAuthorNumber(Long authorNumber);
+
+    @Override
+    @Query("SELECT b FROM Book b WHERE b.isbn.isbn > :isbn ORDER BY b.isbn.isbn")
+    List<Book> findAllAfter(@Param("isbn") String isbn, Pageable limit);
+
+    @Override
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Book b SET b.version = :version WHERE b.isbn.isbn = :isbn")
+    void overwriteVersion(@Param("isbn") String isbn, @Param("version") Long version);
 
 }
 

@@ -97,6 +97,29 @@ public class FileStorageService {
         }
     }
 
+    public void deleteFileIfExists(final String fileName) {
+        try {
+            Files.deleteIfExists(resolveInsideStorage(fileName));
+        } catch (final IOException ex) {
+            throw new FileStorageException("Could not delete file " + fileName, ex);
+        }
+    }
+
+    public void saveFile(final String fileName, final byte[] content) {
+        try {
+            Files.write(resolveInsideStorage(fileName), content);
+        } catch (final IOException ex) {
+            throw new FileStorageException("Could not store file " + fileName, ex);
+        }
+    }
+
+    private Path resolveInsideStorage(final String fileName) {
+        final Path path = fileStorageLocation.resolve(fileName).normalize();
+        if (!fileStorageLocation.equals(path.getParent()))
+            throw new IllegalArgumentException("Invalid file name " + fileName);
+        return path;
+    }
+
     public byte[] getFile(final String fileName) {
         String photoPathString = this.fileStorageLocation + "/" + fileName;
         Path photoPath = Paths.get(photoPathString);
