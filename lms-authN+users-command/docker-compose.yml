@@ -1,0 +1,38 @@
+services:
+    lmsusers_command_1:
+        image: lmsuserscommand:latest
+        container_name: users_command1_in_lms_network
+        build:
+            context: .
+            dockerfile: DockerfileWithPackaging
+        ports:
+            - "8084:8080"
+        environment:
+            SPRING_PROFILES_ACTIVE: instance1,bootstrap
+        volumes:
+            - "users_command_1_data:/app/data" # H2 database
+        networks:
+            - lms_network
+
+    lmsusers_command_2:
+        image: lmsuserscommand:latest
+        container_name: users_command2_in_lms_network
+        build:
+            context: .
+            dockerfile: DockerfileWithPackaging
+        ports:
+            - "8085:8080"
+        environment:
+            SPRING_PROFILES_ACTIVE: instance2,bootstrap
+        volumes:
+            - "users_command_2_data:/app/data" # H2 database
+        networks:
+            - lms_network
+
+networks:
+    lms_network:
+        external: true
+
+volumes:
+    users_command_1_data:
+    users_command_2_data:
