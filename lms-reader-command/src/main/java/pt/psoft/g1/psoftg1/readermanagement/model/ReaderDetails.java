@@ -58,6 +58,13 @@ public class ReaderDetails extends EntityWithPhoto {
     @Column(name = "VERSION")
     private Long lockVersion;
 
+    /**
+     * Id of the login account requested to lms-authN+users-command, or null once it exists. Until then, this reader is
+     * only known by the replica that created it.
+     */
+    @Getter
+    private Long pendingAccountId;
+
     @Getter
     @Setter
     @ManyToMany
@@ -175,6 +182,14 @@ public class ReaderDetails extends EntityWithPhoto {
             interests.add(interest == redundant ? replacement : interest);
         this.interestList = new ArrayList<>(interests);
         this.contentStamp = contentStamp.mergedBy(mergedBy);
+    }
+
+    public void awaitAccount(long accountId) {
+        this.pendingAccountId = accountId;
+    }
+
+    public void confirmAccount() {
+        this.pendingAccountId = null;
     }
 
     public void removePhoto(long desiredVersion, String changedBy) {

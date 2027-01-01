@@ -13,8 +13,6 @@ import pt.psoft.g1.psoftg1.usermanagement.model.User;
 import pt.psoft.g1.psoftg1.usermanagement.publishers.UserEventsPublisher;
 import pt.psoft.g1.psoftg1.usermanagement.repositories.UserRepository;
 
-import java.util.List;
-
 /**
  * CQRS - Command side. Validates the business rules, changes the write model and publishes an event, with which the query
  * side (lms-authN+users-query) updates its read model.
@@ -31,16 +29,7 @@ public class UserCommandService {
 
     @Transactional
     public User create(final CreateUserCommand command) {
-        if (userRepo.findByUsername(command.username()).isPresent()) {
-            throw new ConflictException("Username already exists!");
-        }
-
-        Iterable<String> words = List.of(command.name().split("\\s+"));
-        for (String word : words) {
-            if (!forbiddenNameRepository.findByForbiddenNameIsContained(word).isEmpty()) {
-                throw new IllegalArgumentException("Name contains a forbidden word");
-            }
-        }
+        validateNewUser(command.username(), command.name());
 
         final User user = newUser(command);
         user.setChangeStamp(replica.newChangeStamp());
@@ -49,6 +38,26 @@ public class UserCommandService {
         final User saved = userRepo.saveAndFlush(user);
         userEventsPublisher.sendUserCreated(saved);
         return saved;
+    }
+
+    /**
+     * creates the account of a reader registered in lms-reader-command and answers that it was created. A request that
+     * was already handled is only answered again
+     */
+    @Transactional
+    public void createReaderAccount(final CreateReaderAccountCommand command) {
+        if (userRepo.findById(command.userId()).isEmpty()) {
+            validateNewUser(command.username(), command.name());
+            final User saved = userRepo.saveAndFlush(Reader.newRegisteredReader(command.userId(), command.username(),
+                    command.passwordHash(), command.name(), replica.newChangeStamp()));
+            userEventsPublisher.sendUserCreated(saved);
+        }
+        userEventsPublisher.sendReaderAccountCreated(command.userId());
+    }
+
+    @Transactional
+    public void rejectReaderAccount(final Long userId, final String reason) {
+        userEventsPublisher.sendReaderAccountRejected(userId, reason);
     }
 
     @Transactional
@@ -73,6 +82,18 @@ public class UserCommandService {
         final User saved = userRepo.saveAndFlush(user);
         userEventsPublisher.sendUserDeleted(saved);
         return saved;
+    }
+
+    private void validateNewUser(final String username, final String name) {
+        if (userRepo.findByUsername(username).isPresent()) {
+            throw new ConflictException("Username already exists!");
+        }
+
+        for (final String word : name.split("\\s+")) {
+            if (!forbiddenNameRepository.findByForbiddenNameIsContained(word).isEmpty()) {
+                throw new IllegalArgumentException("Name contains a forbidden word");
+            }
+        }
     }
 
     private User newUser(final CreateUserCommand command) {

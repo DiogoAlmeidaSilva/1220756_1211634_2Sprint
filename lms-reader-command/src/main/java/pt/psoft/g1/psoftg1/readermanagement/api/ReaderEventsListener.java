@@ -11,9 +11,11 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergedAMQP;
 import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
+import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
 import pt.psoft.g1.psoftg1.shared.model.GenreEvents;
+import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,7 @@ public class ReaderEventsListener {
 
     private final ReaderReplicationService replicationService;
     private final GenreMergeService genreMergeService;
+    private final ReaderAccountService accountService;
     private final QueueBarrier barrier;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -55,6 +58,12 @@ public class ReaderEventsListener {
                     replicationService.apply(objectMapper.readValue(json, ReaderViewAMQP.class));
             case GenreEvents.GENRE_MERGED ->
                     genreMergeService.apply(objectMapper.readValue(json, GenreMergedAMQP.class));
+            case ReaderAccountEvents.ACCOUNT_CREATED ->
+                    accountService.confirm(objectMapper.readValue(json, ReaderAccountResultAMQP.class).userId());
+            case ReaderAccountEvents.ACCOUNT_REJECTED -> {
+                final ReaderAccountResultAMQP result = objectMapper.readValue(json, ReaderAccountResultAMQP.class);
+                accountService.reject(result.userId(), result.reason());
+            }
             default -> throw new IllegalArgumentException("Unknown event type " + type);
         }
     }

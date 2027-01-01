@@ -3,7 +3,9 @@ package pt.psoft.g1.psoftg1.usermanagement.infrastructure;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import pt.psoft.g1.psoftg1.outbox.Outbox;
+import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.shared.model.UserEvents;
+import pt.psoft.g1.psoftg1.usermanagement.api.ReaderAccountResultAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.api.UserViewAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.model.User;
 import pt.psoft.g1.psoftg1.usermanagement.publishers.UserEventsPublisher;
@@ -30,5 +32,15 @@ public class UserEventsPublisherImpl implements UserEventsPublisher {
     @Override
     public void sendUserDeleted(final User user) {
         outbox.add(UserEvents.USER_DELETED, UserViewAMQP.from(user));
+    }
+
+    @Override
+    public void sendReaderAccountCreated(final Long userId) {
+        outbox.add(ReaderAccountEvents.ACCOUNT_CREATED, new ReaderAccountResultAMQP(userId, null));
+    }
+
+    @Override
+    public void sendReaderAccountRejected(final Long userId, final String reason) {
+        outbox.add(ReaderAccountEvents.ACCOUNT_REJECTED, new ReaderAccountResultAMQP(userId, reason));
     }
 }

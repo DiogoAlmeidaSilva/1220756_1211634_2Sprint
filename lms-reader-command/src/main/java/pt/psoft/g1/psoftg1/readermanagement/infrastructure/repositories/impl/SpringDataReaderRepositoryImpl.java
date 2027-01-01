@@ -40,7 +40,15 @@ public interface SpringDataReaderRepositoryImpl extends ReaderRepository, JpaRep
     List<ReaderDetails> lockByInterest(@Param("genre") Genre genre);
 
     @Override
+    default Optional<ReaderDetails> findByUsernameWithAccount(String username) {
+        return findFirstByUsernameAndPendingAccountIdIsNullOrderByReaderNumberReaderNumber(username);
+    }
+
+    Optional<ReaderDetails> findFirstByUsernameAndPendingAccountIdIsNullOrderByReaderNumberReaderNumber(
+            String username);
+
+    @Override
     @Query("SELECT r FROM ReaderDetails r WHERE r.readerNumber.readerNumber > :readerNumber "
-            + "ORDER BY r.readerNumber.readerNumber")
+            + "AND r.pendingAccountId IS NULL ORDER BY r.readerNumber.readerNumber")
     List<ReaderDetails> findAllAfter(@Param("readerNumber") String readerNumber, Pageable limit);
 }

@@ -19,6 +19,8 @@ import pt.psoft.g1.psoftg1.replication.seed.ReplicaStarter;
 import pt.psoft.g1.psoftg1.replication.seed.SeedClient;
 import pt.psoft.g1.psoftg1.replication.seed.SeedPageReader;
 import pt.psoft.g1.psoftg1.replication.seed.SeedRequestListener;
+import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
+import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 import pt.psoft.g1.psoftg1.shared.model.UserEvents;
 import pt.psoft.g1.psoftg1.usermanagement.services.UserReplicationService;
 
@@ -59,6 +61,28 @@ public class RabbitmqClientConfig {
         return new Declarables(bind(replicaQueue, direct, UserEvents.USER_CREATED),
                 bind(replicaQueue, direct, UserEvents.USER_UPDATED),
                 bind(replicaQueue, direct, UserEvents.USER_DELETED));
+    }
+
+    @Bean
+    public DirectExchange readersExchange() {
+        return new DirectExchange(ReaderEvents.EXCHANGE);
+    }
+
+    // shared by all the replicas and also declared by lms-reader-command, with the same arguments
+    @Bean
+    public Queue accountRequestsQueue() {
+        return QueueBuilder.durable(ReaderAccountEvents.REQUESTS_QUEUE).deadLetterExchange("")
+                .deadLetterRoutingKey(ReaderAccountEvents.REQUESTS_DEAD_LETTER_QUEUE).singleActiveConsumer().build();
+    }
+
+    @Bean
+    public Queue accountRequestsDeadLetterQueue() {
+        return QueueBuilder.durable(ReaderAccountEvents.REQUESTS_DEAD_LETTER_QUEUE).build();
+    }
+
+    @Bean
+    public Binding accountRequestsBinding(final DirectExchange readersExchange, final Queue accountRequestsQueue) {
+        return bind(accountRequestsQueue, readersExchange, ReaderAccountEvents.ACCOUNT_REQUESTED);
     }
 
     private static Binding bind(final Queue queue, final DirectExchange exchange, final String event) {
