@@ -116,7 +116,10 @@ public class GenreMergeService {
             if (!reader.getInterestList().contains(redundant))
                 continue;
             reader.replaceInterest(redundant, target, replica.getId());
-            readerEventsPublisher.sendReaderUpdated(readerRepository.save(reader));
+            final ReaderDetails saved = readerRepository.save(reader);
+            // The other services only know the reader after its account is confirmed
+            if (saved.getPendingAccountId() == null)
+                readerEventsPublisher.sendReaderUpdated(saved);
         }
     }
 }

@@ -29,6 +29,7 @@ import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 import pt.psoft.g1.psoftg1.readermanagement.services.CreateReaderRequest;
+import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderService;
 import pt.psoft.g1.psoftg1.replication.ReaderEventFactory;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
@@ -115,6 +116,18 @@ class GenreMergeTest {
             assertTrue(isMerged(replica3, "Sci-Fi"));
             assertEquals(expected, interestsOf(replica3, both));
         }
+    }
+
+    @Test
+    void mergeDoesNotPublishReadersThatWaitForTheirAccount() throws Exception {
+        createGenres("Poems", "Poetry");
+        final String number = createPendingReader("pending@mail.com", "Poems");
+        final Supplier<JsonNode> events = listen("LMS.readers", "READER_UPDATED");
+
+        sendMerge("Poems", "Poetry", 1000);
+
+        await(() -> List.of("Poetry").equals(interestsOf(replica1, number)));
+        assertNull(events.get());
     }
 
     @Test
@@ -210,6 +223,14 @@ class GenreMergeTest {
     }
 
     private static String createReader(String username, String... interests) {
+        final String number = createPendingReader(username, interests);
+        final Long accountId = replica1.getBean(ReaderRepository.class).findByReaderNumber(number).orElseThrow()
+                .getPendingAccountId();
+        replica1.getBean(ReaderAccountService.class).confirm(accountId);
+        return number;
+    }
+
+    private static String createPendingReader(String username, String... interests) {
         final CreateReaderRequest request = new CreateReaderRequest();
         request.setUsername(username);
         request.setPassword("Test12345_");
