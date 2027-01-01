@@ -1,0 +1,19 @@
+package pt.psoft.g1.psoftg1.authormanagement.services;
+
+import pt.psoft.g1.psoftg1.authormanagement.api.AuthorLendingView;
+import pt.psoft.g1.psoftg1.authormanagement.model.Author;
+
+import java.util.Optional;
+
+public interface AuthorService {
+
+    Iterable<Author> findAll();
+
+    Optional<Author> findByAuthorNumber(Long authorNumber);
+
+    Author create(CreateAuthorRequest resource);
+
+    Author partialUpdate(Long authorNumber, UpdateAuthorRequest resource, long desiredVersion);
+
+    Optional<Author> removeAuthorPhoto(Long authorNumber, long desiredVersion);
+}
