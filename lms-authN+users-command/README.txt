@@ -27,6 +27,14 @@ The data is now kept between restarts, also with the bootstrap profile. To start
 > docker compose down -v
 
 
+Accounts of the readers:
+POST /api/readers in lms-reader-command also creates the login account, so /api/public/register must not be called for
+the same reader. lms-reader-command sends READER_ACCOUNT_REQUESTED, with the password already encoded, to the queue
+LMS.users.reader-accounts. This service creates the account and answers READER_ACCOUNT_CREATED, or
+READER_ACCOUNT_REJECTED if, for example, the username is taken. A rejected reader is removed by lms-reader-command. The
+other services only receive the reader (READER_CREATED) after its account exists.
+
+
 Rollout (Docker Swarm + Traefik, in Git Bash):
 The scripts are in the folder rollout. Blue and green are two versions of this service, which run at the same time and
 exchange events, so both have the same users.

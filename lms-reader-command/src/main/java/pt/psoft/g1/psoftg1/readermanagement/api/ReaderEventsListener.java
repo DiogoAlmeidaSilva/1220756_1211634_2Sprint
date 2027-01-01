@@ -9,8 +9,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
+import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 
 import java.nio.charset.StandardCharsets;
@@ -21,6 +23,7 @@ public class ReaderEventsListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReaderEventsListener.class);
 
     private final ReaderReplicationService replicationService;
+    private final ReaderAccountService accountService;
     private final QueueBarrier barrier;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -37,6 +40,12 @@ public class ReaderEventsListener {
             switch (type) {
                 case ReaderEvents.READER_CREATED, ReaderEvents.READER_UPDATED ->
                         replicationService.apply(objectMapper.readValue(json, ReaderViewAMQP.class));
+                case ReaderAccountEvents.ACCOUNT_CREATED ->
+                        accountService.confirm(objectMapper.readValue(json, ReaderAccountResultAMQP.class).userId());
+                case ReaderAccountEvents.ACCOUNT_REJECTED -> {
+                    final ReaderAccountResultAMQP result = objectMapper.readValue(json, ReaderAccountResultAMQP.class);
+                    accountService.reject(result.userId(), result.reason());
+                }
                 default -> throw new IllegalArgumentException("Unknown event type " + type);
             }
         } catch (DataIntegrityViolationException e) {

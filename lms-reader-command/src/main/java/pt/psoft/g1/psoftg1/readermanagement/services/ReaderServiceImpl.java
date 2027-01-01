@@ -2,6 +2,7 @@ package pt.psoft.g1.psoftg1.readermanagement.services;
 
 import java.util.LinkedHashSet;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,6 +23,7 @@ import pt.psoft.g1.psoftg1.usermanagement.model.Password;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -78,15 +80,18 @@ public class ReaderServiceImpl implements ReaderService {
                 request.getMarketing(), request.getThirdParty(), photoURI, interestList);
         final ChangeStamp stamp = ChangeStamp.createdBy(replica.getId());
         reader.markCreated(stamp, stamp);
+        reader.awaitAccount(ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE));
         final ReaderDetails savedReader = readerRepo.save(reader);
-        readerEventsPublisher.sendReaderCreated(savedReader);
+        // The other services only know the reader after its account is created, see ReaderAccountService
+        readerEventsPublisher.sendAccountRequested(savedReader,
+                new BCryptPasswordEncoder().encode(request.getPassword()));
         return savedReader;
     }
 
     @Override
     @Transactional
     public ReaderDetails update(final String username, final UpdateReaderRequest request, final long desiredVersion, String photoURI){
-        final ReaderDetails readerDetails = readerRepo.findByUsername(username)
+        final ReaderDetails readerDetails = readerRepo.findByUsernameWithAccount(username)
                 .orElseThrow(() -> new NotFoundException("Cannot find reader"));
 
         if(request.getPassword() != null
@@ -123,7 +128,7 @@ public class ReaderServiceImpl implements ReaderService {
 
     @Override
     public Optional<ReaderDetails> findByUsername(final String username) {
-        return this.readerRepo.findByUsername(username);
+        return this.readerRepo.findByUsernameWithAccount(username);
     }
 
 

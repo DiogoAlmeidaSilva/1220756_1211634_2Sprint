@@ -102,7 +102,7 @@ ARQSOFT &amp; ODSOFT Project
 
 ## 3. Vista Física
 
-![Vista Física](docs/To_Be/physicalView/image.png)
+![Vista Física](docs/To_Be/physicalView/VFNivel2.svg)
 
 ---
 

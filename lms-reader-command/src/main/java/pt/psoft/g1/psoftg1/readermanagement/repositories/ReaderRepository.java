@@ -14,6 +14,9 @@ import java.util.Optional;
 public interface ReaderRepository {
     Optional<ReaderDetails> findByReaderNumber(@Param("readerNumber") @NotNull String readerNumber);
     Optional<ReaderDetails> findByUsername(@Param("username") @NotNull String username);
+    Optional<ReaderDetails> findByUsernameWithAccount(String username);
+    Optional<ReaderDetails> findByPendingAccountId(Long accountId);
+    void delete(ReaderDetails readerDetails);
     ReaderDetails save(ReaderDetails readerDetails);
     List<ReaderDetails> findAllAfter(String readerNumber, Pageable limit);
 }

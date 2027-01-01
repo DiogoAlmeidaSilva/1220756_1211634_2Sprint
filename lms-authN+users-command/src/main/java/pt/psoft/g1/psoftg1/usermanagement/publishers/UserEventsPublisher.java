@@ -12,4 +12,8 @@ public interface UserEventsPublisher {
     void sendUserUpdated(User user);
 
     void sendUserDeleted(User user);
+
+    void sendReaderAccountCreated(Long userId);
+
+    void sendReaderAccountRejected(Long userId, String reason);
 }
