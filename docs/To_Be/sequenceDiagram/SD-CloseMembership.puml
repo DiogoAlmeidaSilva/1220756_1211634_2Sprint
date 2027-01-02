@@ -1,0 +1,140 @@
+@startuml SD-CloseMembership
+!pragma teoz true
+hide footbox
+skinparam style strictuml
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 20
+skinparam sequence {
+    ParticipantBackgroundColor #7ECEF4
+    ParticipantBorderColor #000000
+    LifeLineBackgroundColor #7ECEF4
+    LifeLineBorderColor #000000
+    ArrowColor #000000
+}
+skinparam note {
+    BackgroundColor #7ECEF4
+    BorderColor #000000
+}
+
+participant "readersC[w] :\nReadersC" as RCw
+participant "readersC[i] :\nReadersC" as RCi
+participant "readersQ[j] :\nReadersQ" as RQj
+participant "MB : Message\nBroker" as MB
+participant "lendingsC[w] :\nLendingsC" as LCw
+participant "usersC[w] :\nUsersC" as UCw
+participant "usersC[i] :\nUsersC" as UCi
+participant "usersQ[j] :\nUsersQ" as UQj
+
+note over LCw, UQj
+  NB: Não está representado o "subscribe" de eventos de cada serviço.
+  Os "publish" são feitos via outbox, depois de gravados os dados.
+  Só uma réplica de LendingsC e uma de UsersC tratam cada pedido.
+  As outras réplicas de LendingsC também recebem READER_UPDATED.
+  Sem resposta durante 1 minuto, readersC[w] repete o pedido pendente.
+end note
+
+[o-> RCw : 1: POST /api/readers/{year}/{seq}/closure
+activate RCw
+RCw -> RCw : 1.1: requestClosure(number)
+note right of RCw
+  Numa só transação: a inscrição passa a CLOSING
+  e os eventos são guardados na outbox
+end note
+[o<<-- RCw : 1.2: 202 {membershipStatus:CLOSING, ...}
+
+RCw -> MB : 1.3: publish {READER_UPDATED, readerNumber:number, membership:CLOSING, ...}
+activate MB
+MB -> RCi : 1.3.1: notify {READER_UPDATED, ...}
+activate RCi
+RCi -> RCi : 1.3.1.1: saveReader(number, CLOSING, ...)
+RCi -[hidden]> RCi
+deactivate RCi
+MB -> RQj : 1.3.2: notify {READER_UPDATED, ...}
+activate RQj
+RQj -> RQj : 1.3.2.1: saveReader(number, CLOSING, ...)
+RQj -[hidden]> RQj
+deactivate RQj
+deactivate MB
+
+RCw -> MB : 1.4: publish {MEMBERSHIP_CLOSURE_REQUESTED, closureId:c, readerNumber:number, ...}
+activate MB
+deactivate RCw
+MB -> LCw : 1.4.1: notify {MEMBERSHIP_CLOSURE_REQUESTED, closureId:c, ...}
+deactivate MB
+activate LCw
+LCw -> LCw : 1.4.1.1: receive(c, number)
+note right of LCw
+  Bloqueia novos empréstimos do leitor.
+  Se já houver um empréstimo ativo,
+  recusa logo (2.1a)
+end note
+LCw -[hidden]> LCw
+deactivate LCw
+...5 segundos depois, para incluir os empréstimos aceites por outras réplicas...
+LCw -[hidden]> LCw
+activate LCw
+LCw -> LCw : 2: decide(c)
+
+alt há empréstimos ativos
+  LCw -> MB : 2.1a: publish {MEMBERSHIP_CLOSURE_REFUSED, closureId:c, reason:r}
+  activate MB
+  MB -> RCw : 2.1a.1: notify {MEMBERSHIP_CLOSURE_REFUSED, closureId:c, reason:r}
+  deactivate MB
+  activate RCw
+  RCw -> RCw : 2.1a.1.1: refuseClosure(c, r)
+  note right of RCw
+    A inscrição volta a ACTIVE e o motivo fica
+    guardado. Publica READER_UPDATED, como em 1.3
+  end note
+  RCw -[hidden]> RCw
+  deactivate RCw
+else não há empréstimos ativos
+  LCw -> MB : 2.1b: publish {MEMBERSHIP_CLOSURE_APPROVED, closureId:c}
+  activate MB
+  deactivate LCw
+  MB -> RCw : 2.1b.1: notify {MEMBERSHIP_CLOSURE_APPROVED, closureId:c}
+  deactivate MB
+  activate RCw
+  RCw -> RCw : 2.1b.1.1: approveClosure(c)
+  note right of RCw
+    A inscrição passa a DISABLING_ACCOUNT e já não
+    pode ser recusada. Publica READER_UPDATED, como em 1.3
+  end note
+  RCw -> MB : 3: publish {READER_ACCOUNT_DISABLE_REQUESTED, closureId:c, accountId:a, ...}
+  activate MB
+  deactivate RCw
+  MB -> UCw : 3.1: notify {READER_ACCOUNT_DISABLE_REQUESTED, closureId:c, accountId:a, ...}
+  deactivate MB
+  activate UCw
+  UCw -> UCw : 3.1.1: disableReaderAccount(c, a)
+  ||10||
+  UCw -> MB : 3.1.2: publish {USER_DELETED, id:a, enabled:false, ...}
+  activate MB
+  MB -> UCi : 3.1.2.1: notify {USER_DELETED, id:a, ...}
+  activate UCi
+  UCi -> UCi : 3.1.2.1.1: saveUser(a, ...)
+  UCi -[hidden]> UCi
+  deactivate UCi
+  MB -> UQj : 3.1.2.2: notify {USER_DELETED, id:a, ...}
+  activate UQj
+  UQj -> UQj : 3.1.2.2.1: saveUser(a, ...)
+  UQj -[hidden]> UQj
+  deactivate UQj
+  deactivate MB
+  UCw -> MB : 4: publish {READER_ACCOUNT_DISABLED, closureId:c}
+  activate MB
+  deactivate UCw
+  MB -> RCw : 4.1: notify {READER_ACCOUNT_DISABLED, closureId:c}
+  deactivate MB
+  activate RCw
+  RCw -> RCw : 4.1.1: completeClosure(c)
+  note right of RCw
+    A inscrição passa a CLOSED. O leitor e os empréstimos
+    são mantidos. Publica READER_UPDATED, como em 1.3
+  end note
+  RCw -[hidden]> RCw
+  deactivate RCw
+end
+@enduml
