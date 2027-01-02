@@ -3,6 +3,7 @@ package pt.psoft.g1.psoftg1.readermanagement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.fridujo.rabbitmq.mock.compatibility.MockConnectionFactoryFactory;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
@@ -25,6 +26,7 @@ import pt.psoft.g1.psoftg1.readermanagement.model.MembershipStatus;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 import pt.psoft.g1.psoftg1.readermanagement.services.CreateReaderRequest;
+import pt.psoft.g1.psoftg1.readermanagement.services.MembershipService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderService;
 import pt.psoft.g1.psoftg1.replication.ReaderEventFactory;
@@ -61,6 +63,8 @@ class MembershipClosureTest {
     @Autowired
     private ReaderAccountService accountService;
     @Autowired
+    private MembershipService membershipService;
+    @Autowired
     private ReaderEventFactory eventFactory;
     @Autowired
     private ReaderReplicationService replicationService;
@@ -68,6 +72,13 @@ class MembershipClosureTest {
     private TransactionTemplate transaction;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /** The closures that a test leaves waiting would be sent again in the other tests. */
+    @AfterEach
+    void completePendingClosures() {
+        readers.findByClosureSentAtLessThanEqual(System.currentTimeMillis())
+                .forEach(reader -> membershipService.completeClosure(reader.getPendingClosureId()));
+    }
 
     @Test
     void membershipIsClosedAfterTheLendingsAreVerifiedAndTheAccountIsDisabled() throws Exception {
@@ -87,18 +98,17 @@ class MembershipClosureTest {
         final JsonNode disable = receive(ACCOUNTS);
         assertEquals("ana@mail.com", disable.get("username").asText());
         assertEquals(closureId, disable.get("closureId").asText());
-        assertEquals(MembershipStatus.CLOSING, membershipOf(number).getStatus());
+        assertEquals(readers.findByReaderNumber(number).orElseThrow().getAccountId(), disable.get("accountId").asLong());
+        assertEquals(MembershipStatus.DISABLING_ACCOUNT, membershipOf(number).getStatus());
 
         answer("LMS.users", "READER_ACCOUNT_DISABLED", closureId, null);
         awaitStatus(number, MembershipStatus.CLOSED);
 
         close(number, librarian()).andExpect(status().isConflict());
         // the token of the reader can still be valid
-        final JwtRequestPostProcessor reader = jwt().jwt(token -> token.subject("1,ana@mail.com"))
-                .authorities(new SimpleGrantedAuthority("ROLE_READER"));
         mockMvc.perform(multipart(HttpMethod.PATCH, "/api/readers").param("fullName", "Other Name")
-                .param("marketing", "false").param("thirdParty", "false").header("If-Match", "0").with(reader))
-                .andExpect(status().isConflict());
+                .param("marketing", "false").param("thirdParty", "false").header("If-Match", "0")
+                .with(reader("ana@mail.com"))).andExpect(status().isConflict());
         assertEquals("Ana Silva", readers.findByReaderNumber(number).orElseThrow().getName());
     }
 
@@ -112,6 +122,11 @@ class MembershipClosureTest {
         awaitStatus(number, MembershipStatus.ACTIVE);
         assertEquals("Reader has active lendings", membershipOf(number).getClosureRefusal());
         assertNull(rabbitTemplate.receive(ACCOUNTS, 500));
+
+        // the reader can be changed with the ETag of lms-reader-query, which has the version of the membership
+        mockMvc.perform(multipart(HttpMethod.PATCH, "/api/readers").param("fullName", "Rui Costa")
+                .param("marketing", "false").param("thirdParty", "false").header("If-Match", "\"0.2\"")
+                .with(reader("rui@mail.com"))).andExpect(status().isOk());
 
         // it can be requested again
         close(number, librarian()).andExpect(status().isAccepted())
@@ -131,7 +146,50 @@ class MembershipClosureTest {
         answer("LMS.lendings", "MEMBERSHIP_CLOSURE_APPROVED", current, null);
 
         assertEquals(current, receive(ACCOUNTS).get("closureId").asText());
-        assertEquals(MembershipStatus.CLOSING, membershipOf(number).getStatus());
+        assertEquals(MembershipStatus.DISABLING_ACCOUNT, membershipOf(number).getStatus());
+    }
+
+    @Test
+    void approvedClosureCanOnlyBeCompleted() throws Exception {
+        final String number = createReader("gil@mail.com");
+        close(number, librarian()).andExpect(status().isAccepted());
+        answer("LMS.lendings", "MEMBERSHIP_CLOSURE_APPROVED", receive(CLOSURES).get("closureId").asText(), null);
+        receive(ACCOUNTS);
+
+        // the account may already be disabled, so the lendings are not verified again
+        close(number, librarian()).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.membershipStatus").value("DISABLING_ACCOUNT"));
+        final String closureId = receive(ACCOUNTS).get("closureId").asText();
+        assertNull(rabbitTemplate.receive(CLOSURES, 500));
+
+        answer("LMS.lendings", "MEMBERSHIP_CLOSURE_REFUSED", closureId, "Reader has active lendings");
+        answer("LMS.users", "READER_ACCOUNT_DISABLED", closureId, null);
+        awaitStatus(number, MembershipStatus.CLOSED);
+    }
+
+    @Test
+    void requestsWithoutAnswerAreSentAgain() throws Exception {
+        final String number = createReader("noa@mail.com");
+        close(number, librarian()).andExpect(status().isAccepted());
+        final String closureId = receive(CLOSURES).get("closureId").asText();
+
+        membershipService.resendRequestsSentBefore(System.currentTimeMillis() - 60_000);
+        assertNull(rabbitTemplate.receive(CLOSURES, 500), "it was sent less than one minute ago");
+        membershipService.resendRequestsSentBefore(System.currentTimeMillis());
+        assertEquals(closureId, receive(CLOSURES).get("closureId").asText());
+
+        // both requests are answered, but the account is only disabled once
+        answer("LMS.lendings", "MEMBERSHIP_CLOSURE_APPROVED", closureId, null);
+        answer("LMS.lendings", "MEMBERSHIP_CLOSURE_APPROVED", closureId, null);
+        assertEquals(closureId, receive(ACCOUNTS).get("closureId").asText());
+        assertNull(rabbitTemplate.receive(ACCOUNTS, 500));
+        membershipService.resendRequestsSentBefore(System.currentTimeMillis());
+        assertEquals(closureId, receive(ACCOUNTS).get("closureId").asText());
+
+        answer("LMS.users", "READER_ACCOUNT_DISABLED", closureId, null);
+        awaitStatus(number, MembershipStatus.CLOSED);
+        membershipService.resendRequestsSentBefore(System.currentTimeMillis());
+        assertNull(rabbitTemplate.receive(ACCOUNTS, 500));
     }
 
     @Test
@@ -192,6 +250,10 @@ class MembershipClosureTest {
     private ResultActions close(String number, JwtRequestPostProcessor user) throws Exception {
         final String[] parts = number.split("/");
         return mockMvc.perform(post("/api/readers/{year}/{seq}/closure", parts[0], parts[1]).with(user));
+    }
+
+    private static JwtRequestPostProcessor reader(String username) {
+        return jwt().jwt(token -> token.subject("1," + username)).authorities(new SimpleGrantedAuthority("ROLE_READER"));
     }
 
     private static JwtRequestPostProcessor librarian() {

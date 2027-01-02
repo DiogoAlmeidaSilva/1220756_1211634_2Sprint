@@ -18,7 +18,7 @@ The rules "at most three open lendings" and "no late books" are checked against 
 
 `lms-reader-command` asks this service, through the shared queue `LMS.lendings.membership-closures`, to verify that a reader has no active lendings (`MEMBERSHIP_CLOSURE_REQUESTED`).
 
-- The reader is blocked first: `POST /api/lendings` answers 403 while the membership is `CLOSING` or `CLOSED`.
+- The reader is blocked first: `POST /api/lendings` answers 403 while the membership is not `ACTIVE`.
 - If there is already an active lending, the answer is `MEMBERSHIP_CLOSURE_REFUSED`.
 - Otherwise the lendings are verified again after `lms.membership.verification-delay-ms` (5000 by default), to include those that other replicas accepted before they knew about the closure. The answer is then `MEMBERSHIP_CLOSURE_APPROVED` or `MEMBERSHIP_CLOSURE_REFUSED`.
 - No lending is deleted, so the history is kept.

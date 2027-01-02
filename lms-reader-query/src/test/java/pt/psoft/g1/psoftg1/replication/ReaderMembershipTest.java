@@ -27,10 +27,12 @@ class ReaderMembershipTest {
     void membershipAndOtherDataChangeIndependently() {
         assertTrue(replicationService.apply(event("Ana Silva", 0, null)));
         assertEquals("ACTIVE", reader().getMembershipStatus());
+        assertEquals("0", reader().getETag());
 
         // the closure does not change the version of the other data
         assertTrue(replicationService.apply(event("Ana Silva", 0, membership("CLOSING", null, 1))));
         assertEquals("CLOSING", reader().getMembershipStatus());
+        assertEquals("0.1", reader().getETag());
 
         // an edit made in a replica that did not know about the closure
         assertTrue(replicationService.apply(event("Ana Costa", 1, membership("ACTIVE", null, 0))));

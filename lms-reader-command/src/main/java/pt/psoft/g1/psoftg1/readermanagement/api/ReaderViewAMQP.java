@@ -23,6 +23,7 @@ public class ReaderViewAMQP {
     private List<String> interestList;
     private PhotoAMQP photo;
     private ChangeStamp photoStamp = ChangeStamp.initial();
+    private Long accountId;
     /** Null if it was sent by a version of this service that did not have it. */
     private MembershipAMQP membership;
     private Long version;

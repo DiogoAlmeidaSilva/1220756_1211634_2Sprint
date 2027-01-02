@@ -80,6 +80,12 @@ public class Reader {
     @AttributeOverride(name = "modifiedBy", column = @Column(name = "MEMBERSHIP_MODIFIED_BY"))
     private ChangeStamp membershipStamp;
 
+    /** Has the version of the membership, if it ever changed, because it is not part of the version of the reader. */
+    public String getETag() {
+        return membershipStamp == null || membershipStamp.getVersion() == 0 ? Long.toString(getVersion())
+                : getVersion() + "." + membershipStamp.getVersion();
+    }
+
     public String getMembershipStatus() {
         return membershipStatus == null ? "ACTIVE" : membershipStatus;
     }

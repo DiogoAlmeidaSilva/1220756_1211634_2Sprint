@@ -85,17 +85,27 @@ public class UserCommandService {
 
     /**
      * disables the account of a reader whose membership is being closed in lms-reader-command and answers. A request that
-     * was already handled is only answered again. A reader registered before the accounts were created with them may not
-     * have one, so there is nothing to disable
+     * was already handled is only answered again.
+     * <p>
+     * An account with a known id exists, so if it is not found it did not arrive from another replica yet. Nothing is
+     * answered and lms-reader-command asks again. Without the id, the reader was not registered with an account and may
+     * not have one, so there is nothing to disable
      */
     @Transactional
-    public void disableReaderAccount(final String closureId, final String username) {
-        final Optional<User> account = userRepo.findByUsername(username).filter(UserCommandService::isReader);
-        if (account.isEmpty()) {
-            LOGGER.warn("The reader of the closure {} has no account to disable", closureId);
+    public void disableReaderAccount(final DisableReaderAccountCommand command) {
+        final Optional<User> account = command.accountId() == null ? userRepo.findByUsername(command.username())
+                : userRepo.findById(command.accountId());
+        if (account.isEmpty() && command.accountId() != null) {
+            LOGGER.warn("The account of the closure {} is not known yet", command.closureId());
+            return;
         }
-        account.filter(User::isEnabled).ifPresent(this::disable);
-        userEventsPublisher.sendReaderAccountDisabled(closureId);
+
+        final Optional<User> reader = account.filter(UserCommandService::isReader);
+        if (reader.isEmpty()) {
+            LOGGER.warn("The reader of the closure {} has no account to disable", command.closureId());
+        }
+        reader.filter(User::isEnabled).ifPresent(this::disable);
+        userEventsPublisher.sendReaderAccountDisabled(command.closureId());
     }
 
     private static boolean isReader(final User user) {

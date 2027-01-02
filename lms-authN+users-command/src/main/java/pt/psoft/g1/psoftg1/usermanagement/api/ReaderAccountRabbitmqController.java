@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import pt.psoft.g1.psoftg1.exceptions.ConflictException;
 import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.usermanagement.services.CreateReaderAccountCommand;
+import pt.psoft.g1.psoftg1.usermanagement.services.DisableReaderAccountCommand;
 import pt.psoft.g1.psoftg1.usermanagement.services.UserCommandService;
 
 import java.io.IOException;
@@ -57,7 +58,8 @@ public class ReaderAccountRabbitmqController {
         if (request.closureId() == null || request.username() == null) {
             throw new AmqpRejectAndDontRequeueException("Incomplete request to disable a reader account");
         }
-        userCommandService.disableReaderAccount(request.closureId(), request.username());
+        userCommandService.disableReaderAccount(new DisableReaderAccountCommand(request.closureId(),
+                request.accountId(), request.username()));
     }
 
     private <T> T read(final Message msg, final Class<T> type) {

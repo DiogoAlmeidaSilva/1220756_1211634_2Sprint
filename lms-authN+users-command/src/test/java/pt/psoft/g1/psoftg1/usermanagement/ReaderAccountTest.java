@@ -24,8 +24,11 @@ import pt.psoft.g1.psoftg1.usermanagement.model.Librarian;
 import pt.psoft.g1.psoftg1.usermanagement.model.Reader;
 import pt.psoft.g1.psoftg1.usermanagement.model.User;
 import pt.psoft.g1.psoftg1.usermanagement.repositories.UserRepository;
+import pt.psoft.g1.psoftg1.usermanagement.services.UpdateUserCommand;
+import pt.psoft.g1.psoftg1.usermanagement.services.UserCommandService;
 
 import java.io.IOException;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -49,6 +52,8 @@ class ReaderAccountTest {
     private AmqpAdmin amqpAdmin;
     @Autowired
     private UserRepository users;
+    @Autowired
+    private UserCommandService userCommandService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -97,7 +102,7 @@ class ReaderAccountTest {
         request(301L, "lia@mail.com", "Lia Reis");
         assertAnswer("READER_ACCOUNT_CREATED", 301L);
 
-        disable("closure-1", "lia@mail.com");
+        disable("closure-1", 301L, "lia@mail.com");
         assertDisabled("closure-1");
         mockMvc.perform(post("/api/public/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"lia@mail.com\",\"password\":\"" + PASSWORD + "\"}"))
@@ -105,19 +110,45 @@ class ReaderAccountTest {
         final Long version = users.findById(301L).orElseThrow().getVersion();
 
         // a repeated request is answered again, without changing the account
-        disable("closure-1", "lia@mail.com");
+        disable("closure-1", 301L, "lia@mail.com");
         assertDisabled("closure-1");
         assertEquals(version, users.findById(301L).orElseThrow().getVersion());
 
         // there is nothing to disable, and it must not stop the closure
-        disable("closure-2", "nobody@mail.com");
+        disable("closure-2", null, "nobody@mail.com");
         assertDisabled("closure-2");
+    }
+
+    @Test
+    void renamedAccountIsDisabledInsteadOfTheOneThatHasItsOldUsername() throws Exception {
+        request(401L, "old@mail.com", "Eva Reis");
+        assertAnswer("READER_ACCOUNT_CREATED", 401L);
+        userCommandService.update(new UpdateUserCommand(401L, null, "new@mail.com", null, Set.of("READER")));
+        request(402L, "old@mail.com", "Another Reader");
+        assertAnswer("READER_ACCOUNT_CREATED", 402L);
+
+        disable("closure-4", 401L, "old@mail.com");
+        assertDisabled("closure-4");
+        assertFalse(users.findById(401L).orElseThrow().isEnabled());
+        assertTrue(users.findById(402L).orElseThrow().isEnabled());
+    }
+
+    @Test
+    void accountThatDidNotArriveYetIsNotAnsweredAsDisabled() throws Exception {
+        disable("closure-5", 501L, "late@mail.com");
+        assertNull(rabbitTemplate.receive(ANSWERS, 2_000));
+
+        request(501L, "late@mail.com", "Late Reader");
+        assertAnswer("READER_ACCOUNT_CREATED", 501L);
+        disable("closure-5", 501L, "late@mail.com");
+        assertDisabled("closure-5");
+        assertFalse(users.findById(501L).orElseThrow().isEnabled());
     }
 
     @Test
     void accountOfALibrarianIsNotDisabled() throws Exception {
         final User librarian = users.save(Librarian.newLibrarian("maria@mail.com", PASSWORD, "Maria Reis"));
-        disable("closure-3", "maria@mail.com");
+        disable("closure-3", null, "maria@mail.com");
         assertDisabled("closure-3");
         assertTrue(users.findById(librarian.getId()).orElseThrow().isEnabled());
     }
@@ -135,9 +166,9 @@ class ReaderAccountTest {
                         .put("name", name)));
     }
 
-    private void disable(final String closureId, final String username) {
+    private void disable(final String closureId, final Long accountId, final String username) {
         rabbitTemplate.convertAndSend("LMS.readers", "READER_ACCOUNT_DISABLE_REQUESTED",
-                "{\"closureId\":\"" + closureId + "\",\"username\":\"" + username + "\"}");
+                "{\"closureId\":\"" + closureId + "\",\"accountId\":" + accountId + ",\"username\":\"" + username + "\"}");
     }
 
     private void assertDisabled(final String closureId) throws IOException {

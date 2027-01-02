@@ -10,6 +10,8 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 
 /**
@@ -22,6 +24,7 @@ import pt.psoft.g1.psoftg1.replication.ChangeStamp;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Membership {
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR) // MySQL would create an ENUM column, which is not updated with new statuses
     @Column(name = "MEMBERSHIP_STATUS")
     private MembershipStatus status;
 

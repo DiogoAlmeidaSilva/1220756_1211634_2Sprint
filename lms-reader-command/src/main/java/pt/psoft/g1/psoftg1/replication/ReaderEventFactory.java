@@ -31,6 +31,7 @@ public class ReaderEventFactory {
         event.setModifiedAt(reader.getContentStamp().getModifiedAt());
         event.setModifiedBy(reader.getContentStamp().getModifiedBy());
         event.setPhotoStamp(reader.getPhotoStamp());
+        event.setAccountId(reader.getAccountId());
         event.setMembership(MembershipAMQP.from(reader.getMembership()));
         return event;
     }

@@ -30,28 +30,29 @@ public class MembershipService {
                 .orElseThrow(() -> new NotFoundException("Cannot find reader"));
         reader.startClosure(UUID.randomUUID().toString(), replica.getId());
         final ReaderDetails saved = publish(reader);
-        readerEventsPublisher.sendClosureRequested(saved);
+        sendPendingRequest(saved);
         return saved;
     }
 
     @Transactional
     public void approveClosure(String closureId) {
         readerRepository.findByPendingClosureId(closureId).ifPresent(reader -> {
-            if (isClosing(reader))
-                readerEventsPublisher.sendAccountDisableRequested(reader);
-            else
-                reader.forgetClosure();
+            if (reader.getMembership().getStatus() == MembershipStatus.CLOSING) {
+                reader.approveClosure(replica.getId());
+                sendPendingRequest(publish(reader));
+            } else
+                forgetIfDecided(reader);
         });
     }
 
     @Transactional
     public void refuseClosure(String closureId, String reason) {
         readerRepository.findByPendingClosureId(closureId).ifPresent(reader -> {
-            if (isClosing(reader)) {
+            if (reader.getMembership().getStatus() == MembershipStatus.CLOSING) {
                 reader.refuseClosure(reason, replica.getId());
                 publish(reader);
             } else
-                reader.forgetClosure();
+                forgetIfDecided(reader);
         });
     }
 
@@ -59,13 +60,41 @@ public class MembershipService {
     @Transactional
     public void completeClosure(String closureId) {
         readerRepository.findByPendingClosureId(closureId).ifPresent(reader -> {
-            reader.completeClosure(replica.getId());
-            publish(reader);
+            if (reader.getMembership().getStatus() == MembershipStatus.CLOSED)
+                reader.forgetClosure();
+            else {
+                reader.completeClosure(replica.getId());
+                publish(reader);
+            }
         });
     }
 
-    private static boolean isClosing(ReaderDetails reader) {
-        return reader.getMembership().getStatus() == MembershipStatus.CLOSING;
+    /**
+     * Sends again the requests that were not answered. The services can answer the same request more than once.
+     */
+    @Transactional
+    public void resendRequestsSentBefore(long limit) {
+        readerRepository.findByClosureSentAtLessThanEqual(limit).forEach(this::sendPendingRequest);
+    }
+
+    private void sendPendingRequest(ReaderDetails reader) {
+        switch (reader.getMembership().getStatus()) {
+            case CLOSING -> {
+                reader.closureSent();
+                readerEventsPublisher.sendClosureRequested(reader);
+            }
+            case DISABLING_ACCOUNT -> {
+                reader.closureSent();
+                readerEventsPublisher.sendAccountDisableRequested(reader);
+            }
+            default -> reader.forgetClosure();
+        }
+    }
+
+    /** Another replica can have decided another request. A repeated answer does not stop the account from being disabled. */
+    private static void forgetIfDecided(ReaderDetails reader) {
+        if (reader.getMembership().getStatus() != MembershipStatus.DISABLING_ACCOUNT)
+            reader.forgetClosure();
     }
 
     private ReaderDetails publish(ReaderDetails reader) {

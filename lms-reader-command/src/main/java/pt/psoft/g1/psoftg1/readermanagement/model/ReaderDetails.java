@@ -65,6 +65,13 @@ public class ReaderDetails extends EntityWithPhoto {
     @Getter
     private Long pendingAccountId;
 
+    /**
+     * Id of the login account in lms-authN+users-command, where the username can be changed. It is null in the readers
+     * whose account was not created with them.
+     */
+    @Getter
+    private Long accountId;
+
     /** Null in the readers stored before it existed, which are active. */
     @Embedded
     private Membership membership = Membership.initial();
@@ -75,6 +82,9 @@ public class ReaderDetails extends EntityWithPhoto {
      */
     @Getter
     private String pendingClosureId;
+
+    /** When the request that waits for an answer was last sent, in milliseconds. */
+    private Long closureSentAt;
 
     @Getter
     @Setter
@@ -200,6 +210,7 @@ public class ReaderDetails extends EntityWithPhoto {
     }
 
     public void confirmAccount() {
+        this.accountId = pendingAccountId;
         this.pendingAccountId = null;
     }
 
@@ -207,31 +218,46 @@ public class ReaderDetails extends EntityWithPhoto {
         return membership == null ? Membership.initial() : membership;
     }
 
+    public void learnAccountId(Long id) {
+        if (accountId == null)
+            this.accountId = id;
+    }
+
     /**
-     * It can be called again if the closure was interrupted. The answers to the previous request are then ignored.
+     * It can be called again if the closure was interrupted. The answers to the previous request are then ignored, but the
+     * lendings are not verified again if they already were, because the account may be disabled.
      */
     public void startClosure(String closureId, String changedBy) {
         if (pendingAccountId != null)
             throw new ConflictException("The account of this reader is still being created");
         if (getMembership().getStatus() == MembershipStatus.CLOSED)
             throw new ConflictException("The membership of this reader is already closed");
-        this.membership = getMembership().changedTo(MembershipStatus.CLOSING, null, changedBy);
+        if (getMembership().getStatus() != MembershipStatus.DISABLING_ACCOUNT)
+            this.membership = getMembership().changedTo(MembershipStatus.CLOSING, null, changedBy);
         this.pendingClosureId = closureId;
+    }
+
+    public void approveClosure(String changedBy) {
+        this.membership = getMembership().changedTo(MembershipStatus.DISABLING_ACCOUNT, null, changedBy);
+    }
+
+    public void closureSent() {
+        this.closureSentAt = System.currentTimeMillis();
     }
 
     public void refuseClosure(String reason, String changedBy) {
         this.membership = getMembership().changedTo(MembershipStatus.ACTIVE, reason, changedBy);
-        this.pendingClosureId = null;
+        forgetClosure();
     }
 
     public void completeClosure(String changedBy) {
         this.membership = getMembership().changedTo(MembershipStatus.CLOSED, null, changedBy);
-        this.pendingClosureId = null;
+        forgetClosure();
     }
 
-    /** Another replica already decided it. */
     public void forgetClosure() {
         this.pendingClosureId = null;
+        this.closureSentAt = null;
     }
 
     public boolean replaceMembership(Membership newMembership) {

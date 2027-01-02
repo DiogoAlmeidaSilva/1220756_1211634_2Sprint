@@ -46,7 +46,7 @@ class ReaderController {
             return ResponseEntity.ok(readerViewMapper.toReaderView(readerService.findAll()));
 
         final Reader reader = findLoggedReader(loggedUser);
-        return ResponseEntity.ok().eTag(Long.toString(reader.getVersion()))
+        return ResponseEntity.ok().eTag(reader.getETag())
                 .body(readerViewMapper.toReaderView(reader));
     }
 
@@ -58,7 +58,7 @@ class ReaderController {
                 .orElseThrow(() -> new NotFoundException("Could not find reader from specified reader number"));
         final String quote = apiNinjasService.getRandomEventFromYearMonth(reader.getBirthDate().getYear(),
                 reader.getBirthDate().getMonthValue());
-        return ResponseEntity.ok().eTag(Long.toString(reader.getVersion()))
+        return ResponseEntity.ok().eTag(reader.getETag())
                 .body(readerViewMapper.toReaderQuoteView(reader, quote));
     }
 

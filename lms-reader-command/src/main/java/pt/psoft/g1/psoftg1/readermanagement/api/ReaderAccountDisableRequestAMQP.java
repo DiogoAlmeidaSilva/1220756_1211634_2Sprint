@@ -1,4 +1,8 @@
 package pt.psoft.g1.psoftg1.readermanagement.api;
 
-public record ReaderAccountDisableRequestAMQP(String closureId, String username) {
+/**
+ * @param accountId
+ *            null if it is not known. The account is then found by its username
+ */
+public record ReaderAccountDisableRequestAMQP(String closureId, Long accountId, String username) {
 }

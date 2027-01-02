@@ -34,7 +34,8 @@ LMS.users.reader-accounts. This service creates the account and answers READER_A
 READER_ACCOUNT_REJECTED if, for example, the username is taken. A rejected reader is removed by lms-reader-command. The
 other services only receive the reader (READER_CREATED) after its account exists.
 When a librarian closes a membership, lms-reader-command sends READER_ACCOUNT_DISABLE_REQUESTED to the same queue. This
-service disables the account and answers READER_ACCOUNT_DISABLED. A token issued before that is valid until it expires.
+service disables the account and answers READER_ACCOUNT_DISABLED. If the account did not arrive from another instance yet,
+it does not answer and lms-reader-command asks again after one minute (lms.membership.resend-after). A token issued before that is valid until it expires.
 
 
 Rollout (Docker Swarm + Traefik, in Git Bash):

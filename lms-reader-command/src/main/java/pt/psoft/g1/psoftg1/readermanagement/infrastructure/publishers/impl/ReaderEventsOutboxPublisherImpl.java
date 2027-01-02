@@ -40,7 +40,8 @@ public class ReaderEventsOutboxPublisherImpl implements ReaderEventsPublisher {
     @Override
     public void sendAccountDisableRequested(ReaderDetails reader) {
         outbox.add(ReaderAccountEvents.ACCOUNT_DISABLE_REQUESTED,
-                new ReaderAccountDisableRequestAMQP(reader.getPendingClosureId(), reader.getUsername()));
+                new ReaderAccountDisableRequestAMQP(reader.getPendingClosureId(), reader.getAccountId(),
+                        reader.getUsername()));
     }
 
     @Override

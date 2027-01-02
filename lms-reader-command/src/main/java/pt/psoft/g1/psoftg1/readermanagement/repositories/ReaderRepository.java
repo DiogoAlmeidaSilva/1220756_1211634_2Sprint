@@ -18,6 +18,7 @@ public interface ReaderRepository {
     Optional<ReaderDetails> findByUsernameWithAccount(String username);
     Optional<ReaderDetails> findByPendingAccountId(Long accountId);
     Optional<ReaderDetails> findByPendingClosureId(String closureId);
+    List<ReaderDetails> findByClosureSentAtLessThanEqual(Long limit);
     void delete(ReaderDetails readerDetails);
     ReaderDetails save(ReaderDetails readerDetails);
     /** Stops the changes to these readers until the end of the transaction. */
