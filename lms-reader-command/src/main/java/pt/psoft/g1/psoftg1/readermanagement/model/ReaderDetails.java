@@ -65,6 +65,17 @@ public class ReaderDetails extends EntityWithPhoto {
     @Getter
     private Long pendingAccountId;
 
+    /** Null in the readers stored before it existed, which are active. */
+    @Embedded
+    private Membership membership = Membership.initial();
+
+    /**
+     * Identifies the last request to close the membership, or null once it is answered. Only the replica that received
+     * the request has it, so only that one handles the answers.
+     */
+    @Getter
+    private String pendingClosureId;
+
     @Getter
     @Setter
     @ManyToMany
@@ -190,6 +201,44 @@ public class ReaderDetails extends EntityWithPhoto {
 
     public void confirmAccount() {
         this.pendingAccountId = null;
+    }
+
+    public Membership getMembership() {
+        return membership == null ? Membership.initial() : membership;
+    }
+
+    /**
+     * It can be called again if the closure was interrupted. The answers to the previous request are then ignored.
+     */
+    public void startClosure(String closureId, String changedBy) {
+        if (pendingAccountId != null)
+            throw new ConflictException("The account of this reader is still being created");
+        if (getMembership().getStatus() == MembershipStatus.CLOSED)
+            throw new ConflictException("The membership of this reader is already closed");
+        this.membership = getMembership().changedTo(MembershipStatus.CLOSING, null, changedBy);
+        this.pendingClosureId = closureId;
+    }
+
+    public void refuseClosure(String reason, String changedBy) {
+        this.membership = getMembership().changedTo(MembershipStatus.ACTIVE, reason, changedBy);
+        this.pendingClosureId = null;
+    }
+
+    public void completeClosure(String changedBy) {
+        this.membership = getMembership().changedTo(MembershipStatus.CLOSED, null, changedBy);
+        this.pendingClosureId = null;
+    }
+
+    /** Another replica already decided it. */
+    public void forgetClosure() {
+        this.pendingClosureId = null;
+    }
+
+    public boolean replaceMembership(Membership newMembership) {
+        if (!newMembership.getStamp().isNewerThan(getMembership().getStamp()))
+            return false;
+        this.membership = newMembership;
+        return true;
     }
 
     public void removePhoto(long desiredVersion, String changedBy) {

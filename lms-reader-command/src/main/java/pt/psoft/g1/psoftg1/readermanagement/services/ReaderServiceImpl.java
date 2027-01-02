@@ -10,6 +10,7 @@ import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
 import pt.psoft.g1.psoftg1.genremanagement.repositories.GenreRepository;
 import pt.psoft.g1.psoftg1.exceptions.ConflictException;
 import pt.psoft.g1.psoftg1.exceptions.NotFoundException;
+import pt.psoft.g1.psoftg1.readermanagement.model.MembershipStatus;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderNumber;
 import pt.psoft.g1.psoftg1.readermanagement.publishers.ReaderEventsPublisher;
@@ -94,6 +95,8 @@ public class ReaderServiceImpl implements ReaderService {
         final ReaderDetails readerDetails = readerRepo.findByUsernameWithAccount(username)
                 .orElseThrow(() -> new NotFoundException("Cannot find reader"));
 
+        requireActiveMembership(readerDetails);
+
         if(request.getPassword() != null
                 || request.getUsername() != null && !request.getUsername().equals(readerDetails.getUsername())) {
             throw new IllegalArgumentException("Username and password cannot be changed here");
@@ -132,6 +135,12 @@ public class ReaderServiceImpl implements ReaderService {
     }
 
 
+    // The token of the reader is still valid for some time after the account is disabled
+    private static void requireActiveMembership(ReaderDetails reader) {
+        if (reader.getMembership().getStatus() != MembershipStatus.ACTIVE)
+            throw new ConflictException("The membership of this reader is closed or being closed");
+    }
+
     private List<Genre> getGenreListFromStringList(List<String> interestList) {
         if(interestList == null) {
             return null;
@@ -160,6 +169,8 @@ public class ReaderServiceImpl implements ReaderService {
     public Optional<ReaderDetails> removeReaderPhoto(String readerNumber, long desiredVersion) {
         ReaderDetails readerDetails = readerRepo.findByReaderNumber(readerNumber)
                 .orElseThrow(() -> new NotFoundException("Cannot find reader"));
+
+        requireActiveMembership(readerDetails);
 
         String photoFile = readerDetails.getPhoto().getPhotoFile();
         readerDetails.removePhoto(desiredVersion, replica.getId());

@@ -10,6 +10,7 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import pt.psoft.g1.psoftg1.exceptions.ConflictException;
+import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.usermanagement.services.CreateReaderAccountCommand;
 import pt.psoft.g1.psoftg1.usermanagement.services.UserCommandService;
 
@@ -28,7 +29,20 @@ public class ReaderAccountRabbitmqController {
     // the queue is shared, but only one replica reads it at a time, so two requests cannot take the same username
     @RabbitListener(id = ID, queues = "#{accountRequestsQueue.name}", autoStartup = "false")
     public void receiveAccountRequest(final Message msg) {
-        final ReaderAccountRequestAMQP request = read(msg);
+        if (ReaderAccountEvents.ACCOUNT_DISABLE_REQUESTED.equals(msg.getMessageProperties().getReceivedRoutingKey())) {
+            disableAccount(msg);
+        } else {
+            createAccount(msg);
+        }
+        // any other failure, such as a database error, puts the request back in the queue
+    }
+
+    private void createAccount(final Message msg) {
+        final ReaderAccountRequestAMQP request = read(msg, ReaderAccountRequestAMQP.class);
+        if (request.userId() == null || request.username() == null || request.passwordHash() == null
+                || request.name() == null) {
+            throw new AmqpRejectAndDontRequeueException("Incomplete reader account request");
+        }
         try {
             userCommandService.createReaderAccount(new CreateReaderAccountCommand(request.userId(), request.username(),
                     request.passwordHash(), request.name()));
@@ -36,18 +50,19 @@ public class ReaderAccountRabbitmqController {
             LOGGER.warn("Account of reader {} rejected: {}", request.userId(), ex.getMessage());
             userCommandService.rejectReaderAccount(request.userId(), ex.getMessage());
         }
-        // any other failure, such as a database error, puts the request back in the queue
     }
 
-    private ReaderAccountRequestAMQP read(final Message msg) {
+    private void disableAccount(final Message msg) {
+        final ReaderAccountDisableRequestAMQP request = read(msg, ReaderAccountDisableRequestAMQP.class);
+        if (request.closureId() == null || request.username() == null) {
+            throw new AmqpRejectAndDontRequeueException("Incomplete request to disable a reader account");
+        }
+        userCommandService.disableReaderAccount(request.closureId(), request.username());
+    }
+
+    private <T> T read(final Message msg, final Class<T> type) {
         try {
-            final ReaderAccountRequestAMQP request = objectMapper.readValue(msg.getBody(),
-                    ReaderAccountRequestAMQP.class);
-            if (request.userId() == null || request.username() == null || request.passwordHash() == null
-                    || request.name() == null) {
-                throw new AmqpRejectAndDontRequeueException("Incomplete reader account request");
-            }
-            return request;
+            return objectMapper.readValue(msg.getBody(), type);
         } catch (IOException ex) {
             LOGGER.error("Invalid reader account request sent to the dead letter queue: {}", ex.getMessage());
             throw new AmqpRejectAndDontRequeueException("Invalid reader account request", ex);

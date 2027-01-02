@@ -19,4 +19,6 @@ public class ReaderView {
     private boolean marketingConsent;
     private boolean thirdPartySharingConsent;
     private List<String> interestList;
+    private String membershipStatus;
+    private String closureRefusal;
 }

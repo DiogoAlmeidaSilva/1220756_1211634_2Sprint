@@ -3,6 +3,7 @@ package pt.psoft.g1.psoftg1.readermanagement.api;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.Setter;
+import pt.psoft.g1.psoftg1.readermanagement.model.MembershipStatus;
 
 import java.util.List;
 
@@ -19,4 +20,6 @@ public class ReaderView {
     private boolean marketingConsent;
     private boolean thirdPartySharingConsent;
     private List<String> interestList;
+    private MembershipStatus membershipStatus;
+    private String closureRefusal;
 }

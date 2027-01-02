@@ -85,6 +85,13 @@ public class RabbitmqClientConfig {
         return bind(accountRequestsQueue, readersExchange, ReaderAccountEvents.ACCOUNT_REQUESTED);
     }
 
+    // the same queue, so that an account is never disabled before it is created
+    @Bean
+    public Binding accountDisableRequestsBinding(final DirectExchange readersExchange,
+            final Queue accountRequestsQueue) {
+        return bind(accountRequestsQueue, readersExchange, ReaderAccountEvents.ACCOUNT_DISABLE_REQUESTED);
+    }
+
     private static Binding bind(final Queue queue, final DirectExchange exchange, final String event) {
         return BindingBuilder.bind(queue).to(exchange).with(event);
     }

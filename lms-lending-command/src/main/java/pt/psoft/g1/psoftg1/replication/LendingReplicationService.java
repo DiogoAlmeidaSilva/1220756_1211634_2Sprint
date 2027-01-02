@@ -11,7 +11,9 @@ import pt.psoft.g1.psoftg1.lendingmanagement.model.Fine;
 import pt.psoft.g1.psoftg1.lendingmanagement.model.Lending;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.FineRepository;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingRepository;
+import pt.psoft.g1.psoftg1.readermanagement.api.MembershipAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
+import pt.psoft.g1.psoftg1.readermanagement.model.Membership;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 
@@ -46,13 +48,33 @@ public class LendingReplicationService {
         final ReaderDetails reader = readerRepository.findByReaderNumber(event.getReaderNumber())
                 .orElseGet(() -> new ReaderDetails(event.getReaderNumber(), event.getUsername()));
         final ChangeStamp stamp = new ChangeStamp(event.getModifiedAt(), event.getModifiedBy());
-        if (!ChangeStamp.isNewer(required(event.getVersion(), "version"), stamp, reader.getSourceVersion(),
-                reader.getChangeStamp()))
+
+        final boolean newContent = ChangeStamp.isNewer(required(event.getVersion(), "version"), stamp,
+                reader.getSourceVersion(), reader.getChangeStamp());
+        final boolean newMembership = replaceMembership(reader, event.getMembership());
+        if (!newContent && !newMembership)
             return false;
 
-        reader.replaceContent(event.getUsername(), event.getVersion(), stamp);
+        if (newContent)
+            reader.replaceContent(event.getUsername(), event.getVersion(), stamp);
         readerRepository.save(reader);
         return true;
+    }
+
+    /**
+     * Stores the membership of a reader that may still be unknown here.
+     */
+    @Transactional
+    public void applyMembership(String readerNumber, String username, MembershipAMQP membership) {
+        final ReaderDetails reader = readerRepository.findByReaderNumber(readerNumber)
+                .orElseGet(() -> new ReaderDetails(readerNumber, username));
+        replaceMembership(reader, membership);
+        readerRepository.save(reader);
+    }
+
+    private static boolean replaceMembership(ReaderDetails reader, MembershipAMQP membership) {
+        return membership != null && reader.replaceMembership(new Membership(membership.status(),
+                membership.version(), new ChangeStamp(membership.modifiedAt(), membership.modifiedBy())));
     }
 
     /**
@@ -62,8 +84,8 @@ public class LendingReplicationService {
     public void copy(ReaderViewAMQP reader) {
         if (reader.getVersion() != null)
             apply(reader);
-        else if (readerRepository.findByReaderNumber(reader.getReaderNumber()).isEmpty())
-            readerRepository.save(new ReaderDetails(reader.getReaderNumber(), reader.getUsername()));
+        else
+            applyMembership(reader.getReaderNumber(), reader.getUsername(), reader.getMembership());
     }
 
     @Transactional

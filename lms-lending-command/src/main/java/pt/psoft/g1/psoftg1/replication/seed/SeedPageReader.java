@@ -8,7 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.lendingmanagement.api.LendingViewAMQP;
 import pt.psoft.g1.psoftg1.lendingmanagement.api.LendingViewAMQPMapper;
 import pt.psoft.g1.psoftg1.lendingmanagement.repositories.LendingRepository;
+import pt.psoft.g1.psoftg1.readermanagement.api.MembershipAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
+import pt.psoft.g1.psoftg1.readermanagement.model.Membership;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.repositories.ReaderRepository;
 import pt.psoft.g1.psoftg1.replication.ChangeStamp;
@@ -46,6 +48,14 @@ public class SeedPageReader {
     private static ReaderViewAMQP toEvent(ReaderDetails reader) {
         final ChangeStamp stamp = reader.getChangeStamp();
         return new ReaderViewAMQP(reader.getReaderNumber(), reader.getUsername(), reader.getSourceVersion(),
+                stamp == null ? null : stamp.getModifiedAt(), stamp == null ? null : stamp.getModifiedBy(), toEvent(reader.getMembership()));
+    }
+
+    private static MembershipAMQP toEvent(Membership membership) {
+        if (membership == null)
+            return null;
+        final ChangeStamp stamp = membership.getChangeStamp();
+        return new MembershipAMQP(membership.getStatus(), membership.getVersion(),
                 stamp == null ? null : stamp.getModifiedAt(), stamp == null ? null : stamp.getModifiedBy());
     }
 }

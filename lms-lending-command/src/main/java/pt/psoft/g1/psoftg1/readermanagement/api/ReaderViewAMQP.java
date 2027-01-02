@@ -18,4 +18,10 @@ public class ReaderViewAMQP {
     private Long version;
     private Long modifiedAt;
     private String modifiedBy;
+    /** Null if it is not known. */
+    private MembershipAMQP membership;
+
+    public ReaderViewAMQP(String readerNumber, String username, Long version, Long modifiedAt, String modifiedBy) {
+        this(readerNumber, username, version, modifiedAt, modifiedBy, null);
+    }
 }

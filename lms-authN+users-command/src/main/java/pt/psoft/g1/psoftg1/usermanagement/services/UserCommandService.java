@@ -1,6 +1,8 @@
 package pt.psoft.g1.psoftg1.usermanagement.services;
 
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.psoft.g1.psoftg1.exceptions.ConflictException;
@@ -13,6 +15,8 @@ import pt.psoft.g1.psoftg1.usermanagement.model.User;
 import pt.psoft.g1.psoftg1.usermanagement.publishers.UserEventsPublisher;
 import pt.psoft.g1.psoftg1.usermanagement.repositories.UserRepository;
 
+import java.util.Optional;
+
 /**
  * CQRS - Command side. Validates the business rules, changes the write model and publishes an event, with which the query
  * side (lms-authN+users-query) updates its read model.
@@ -20,6 +24,8 @@ import pt.psoft.g1.psoftg1.usermanagement.repositories.UserRepository;
 @Service
 @RequiredArgsConstructor
 public class UserCommandService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(UserCommandService.class);
+
 
     private final UserRepository userRepo;
     private final EditUserMapper userEditMapper;
@@ -74,7 +80,29 @@ public class UserCommandService {
 
     @Transactional
     public User delete(final DeleteUserCommand command) {
-        final User user = userRepo.getById(command.id());
+        return disable(userRepo.getById(command.id()));
+    }
+
+    /**
+     * disables the account of a reader whose membership is being closed in lms-reader-command and answers. A request that
+     * was already handled is only answered again. A reader registered before the accounts were created with them may not
+     * have one, so there is nothing to disable
+     */
+    @Transactional
+    public void disableReaderAccount(final String closureId, final String username) {
+        final Optional<User> account = userRepo.findByUsername(username).filter(UserCommandService::isReader);
+        if (account.isEmpty()) {
+            LOGGER.warn("The reader of the closure {} has no account to disable", closureId);
+        }
+        account.filter(User::isEnabled).ifPresent(this::disable);
+        userEventsPublisher.sendReaderAccountDisabled(closureId);
+    }
+
+    private static boolean isReader(final User user) {
+        return user.getAuthorities().contains(new Role(Role.READER));
+    }
+
+    private User disable(final User user) {
         user.setEnabled(false);
         user.setChangeStamp(replica.newChangeStamp());
 

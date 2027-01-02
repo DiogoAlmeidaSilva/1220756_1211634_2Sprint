@@ -18,6 +18,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import pt.psoft.g1.psoftg1.exceptions.NotFoundException;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 import pt.psoft.g1.psoftg1.readermanagement.services.CreateReaderRequest;
+import pt.psoft.g1.psoftg1.readermanagement.services.MembershipService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderService;
 import pt.psoft.g1.psoftg1.readermanagement.services.UpdateReaderRequest;
 import pt.psoft.g1.psoftg1.shared.services.ConcurrencyService;
@@ -33,6 +34,7 @@ import java.util.Optional;
 @RequestMapping("/api/readers")
 class ReaderController {
     private final ReaderService readerService;
+    private final MembershipService membershipService;
     private final ReaderViewMapper readerViewMapper;
     private final ConcurrencyService concurrencyService;
     private final FileStorageService fileStorageService;
@@ -54,6 +56,18 @@ class ReaderController {
         return ResponseEntity.created(newReaderUri)
                 .eTag(Long.toString(readerDetails.getVersion()))
                 .body(readerViewMapper.toReaderView(readerDetails));
+    }
+
+    @Operation(summary = "Closes the membership of a reader without active lendings and disables the account")
+    @PostMapping("/{year}/{seq}/closure")
+    public ResponseEntity<ReaderView> closeMembership(@PathVariable("year") final Integer year,
+            @PathVariable("seq") final Long seq) {
+        final ReaderDetails reader = membershipService.requestClosure(year + "/" + seq);
+        // accepted, because the other services still have to answer. The result is in the reader (lms-reader-query)
+        return ResponseEntity.accepted()
+                .location(ServletUriComponentsBuilder.fromCurrentContextPath()
+                        .path("/api/readers/{year}/{seq}").buildAndExpand(year, seq).toUri())
+                .body(readerViewMapper.toReaderView(reader));
     }
 
     @Operation(summary = "Deletes a reader photo")

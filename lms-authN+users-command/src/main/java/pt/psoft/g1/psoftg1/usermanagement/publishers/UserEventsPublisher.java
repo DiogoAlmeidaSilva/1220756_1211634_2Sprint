@@ -16,4 +16,6 @@ public interface UserEventsPublisher {
     void sendReaderAccountCreated(Long userId);
 
     void sendReaderAccountRejected(Long userId, String reason);
+
+    void sendReaderAccountDisabled(String closureId);
 }

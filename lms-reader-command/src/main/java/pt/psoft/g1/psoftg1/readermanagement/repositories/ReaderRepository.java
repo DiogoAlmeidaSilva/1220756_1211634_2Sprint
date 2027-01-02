@@ -17,6 +17,7 @@ public interface ReaderRepository {
     Optional<ReaderDetails> findByUsername(@Param("username") @NotNull String username);
     Optional<ReaderDetails> findByUsernameWithAccount(String username);
     Optional<ReaderDetails> findByPendingAccountId(Long accountId);
+    Optional<ReaderDetails> findByPendingClosureId(String closureId);
     void delete(ReaderDetails readerDetails);
     ReaderDetails save(ReaderDetails readerDetails);
     /** Stops the changes to these readers until the end of the transaction. */

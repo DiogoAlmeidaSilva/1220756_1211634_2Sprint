@@ -40,6 +40,7 @@ public class ReaderReplicationService {
                     event.getPhoto() == null ? null : event.getPhoto().getFileName(),
                     findInterests(event.getInterestList()));
             reader.markCreated(event.contentStamp(), event.getPhotoStamp());
+            replaceMembership(reader, event);
             readerRepository.save(reader);
             photoTransfer.store(event.getPhoto());
             return true;
@@ -54,7 +55,12 @@ public class ReaderReplicationService {
                     event.isThirdPartySharingConsent(), findInterests(event.getInterestList()), event.contentStamp());
         if (newPhoto)
             replacePhoto(reader, event.getPhoto(), event.getPhotoStamp());
-        return newContent || newPhoto;
+        final boolean newMembership = replaceMembership(reader, event);
+        return newContent || newPhoto || newMembership;
+    }
+
+    private static boolean replaceMembership(ReaderDetails reader, ReaderViewAMQP event) {
+        return event.getMembership() != null && reader.replaceMembership(event.getMembership().toMembership());
     }
 
     @Transactional

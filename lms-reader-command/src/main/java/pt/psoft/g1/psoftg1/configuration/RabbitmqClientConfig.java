@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Profile;
 import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergeListener;
 import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderEventsListener;
+import pt.psoft.g1.psoftg1.readermanagement.services.MembershipService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.ReplicaIdentity;
@@ -110,8 +111,10 @@ public class RabbitmqClientConfig {
 
     @Bean
     public ReaderEventsListener readerEventsListener(ReaderReplicationService replicationService,
-            GenreMergeService genreMergeService, ReaderAccountService accountService, QueueBarrier barrier) {
-        return new ReaderEventsListener(replicationService, genreMergeService, accountService, barrier);
+            GenreMergeService genreMergeService, ReaderAccountService accountService,
+            MembershipService membershipService, QueueBarrier barrier) {
+        return new ReaderEventsListener(replicationService, genreMergeService, accountService, membershipService,
+                barrier);
     }
 
     @Bean

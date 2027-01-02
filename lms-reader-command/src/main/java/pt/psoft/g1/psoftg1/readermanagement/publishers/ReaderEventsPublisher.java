@@ -7,5 +7,9 @@ public interface ReaderEventsPublisher {
 
     void sendReaderCreated(ReaderDetails reader);
 
+    void sendClosureRequested(ReaderDetails reader);
+
+    void sendAccountDisableRequested(ReaderDetails reader);
+
     void sendReaderUpdated(ReaderDetails reader);
 }

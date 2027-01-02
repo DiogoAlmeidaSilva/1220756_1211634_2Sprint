@@ -58,6 +58,10 @@ public class LendingCommandService {
                 .orElseThrow(() -> new NotFoundException("Book not found"));
         final var r = readerRepository.findByReaderNumber(command.readerNumber())
                 .orElseThrow(() -> new NotFoundException("Reader not found"));
+        //Business rule: cannot create a lending if the membership is closed or being closed.
+        if (!r.hasActiveMembership()) {
+            throw new LendingForbiddenException("Membership of the reader is closed or being closed");
+        }
         final Lending l = new Lending(b, r, lendingDurationInDays, fineValuePerDayInCents);
         l.setChangeStamp(replica.newChangeStamp());
 

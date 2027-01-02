@@ -14,6 +14,17 @@ Each replica has its own MySQL database and they are kept in sync through Rabbit
 
 The rules "at most three open lendings" and "no late books" are checked against the data of the replica that receives the request. Two requests made at the same moment to different replicas can both be accepted.
 
+## Closure of a membership
+
+`lms-reader-command` asks this service, through the shared queue `LMS.lendings.membership-closures`, to verify that a reader has no active lendings (`MEMBERSHIP_CLOSURE_REQUESTED`).
+
+- The reader is blocked first: `POST /api/lendings` answers 403 while the membership is `CLOSING` or `CLOSED`.
+- If there is already an active lending, the answer is `MEMBERSHIP_CLOSURE_REFUSED`.
+- Otherwise the lendings are verified again after `lms.membership.verification-delay-ms` (5000 by default), to include those that other replicas accepted before they knew about the closure. The answer is then `MEMBERSHIP_CLOSURE_APPROVED` or `MEMBERSHIP_CLOSURE_REFUSED`.
+- No lending is deleted, so the history is kept.
+
+A lending accepted by a replica that cannot send its events for longer than that delay is not found.
+
 ## Events
 
 | Exchange | Events | Use |

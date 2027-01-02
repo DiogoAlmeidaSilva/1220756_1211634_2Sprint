@@ -39,6 +39,10 @@ public class ReaderDetails {
     @Embedded
     private ChangeStamp changeStamp;
 
+    /** Null while it is not known. */
+    @Embedded
+    private Membership membership;
+
     public ReaderDetails(String readerNumber, String username) {
         if (readerNumber == null || username == null)
             throw new IllegalArgumentException("A reader needs a reader number and a username");
@@ -52,5 +56,16 @@ public class ReaderDetails {
         this.username = username;
         this.sourceVersion = sourceVersion;
         this.changeStamp = changeStamp;
+    }
+
+    public boolean replaceMembership(Membership newMembership) {
+        if (!newMembership.isNewerThan(membership))
+            return false;
+        this.membership = newMembership;
+        return true;
+    }
+
+    public boolean hasActiveMembership() {
+        return membership == null || membership.isActive();
     }
 }

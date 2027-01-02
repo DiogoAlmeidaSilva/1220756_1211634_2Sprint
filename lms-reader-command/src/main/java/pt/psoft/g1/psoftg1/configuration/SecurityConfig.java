@@ -78,6 +78,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/readers").permitAll() // unregistered should be able to register
                 .requestMatchers(HttpMethod.PATCH, "/api/readers").hasRole(Role.READER)
                 .requestMatchers(HttpMethod.DELETE, "/api/readers/photo").hasRole(Role.READER)
+                .requestMatchers(HttpMethod.POST, "/api/readers/{year}/{seq}/closure").hasRole(Role.LIBRARIAN)
                 .anyRequest().authenticated()
                 // Set up oauth2 resource server (tokens are issued by lms-authN+users)
                 .and().oauth2ResourceServer().jwt();

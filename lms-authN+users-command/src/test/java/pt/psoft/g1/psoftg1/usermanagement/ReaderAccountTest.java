@@ -20,7 +20,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import pt.psoft.g1.psoftg1.usermanagement.model.Librarian;
 import pt.psoft.g1.psoftg1.usermanagement.model.Reader;
+import pt.psoft.g1.psoftg1.usermanagement.model.User;
 import pt.psoft.g1.psoftg1.usermanagement.repositories.UserRepository;
 
 import java.io.IOException;
@@ -53,7 +55,8 @@ class ReaderAccountTest {
     @BeforeEach
     void listenToTheAnswers() {
         amqpAdmin.declareQueue(new Queue(ANSWERS));
-        for (final String type : new String[] { "READER_ACCOUNT_CREATED", "READER_ACCOUNT_REJECTED" }) {
+        for (final String type : new String[] { "READER_ACCOUNT_CREATED", "READER_ACCOUNT_REJECTED",
+                "READER_ACCOUNT_DISABLED" }) {
             amqpAdmin.declareBinding(new Binding(ANSWERS, Binding.DestinationType.QUEUE, "LMS.users", type, null));
         }
     }
@@ -90,6 +93,36 @@ class ReaderAccountTest {
     }
 
     @Test
+    void closedReaderCannotLogin() throws Exception {
+        request(301L, "lia@mail.com", "Lia Reis");
+        assertAnswer("READER_ACCOUNT_CREATED", 301L);
+
+        disable("closure-1", "lia@mail.com");
+        assertDisabled("closure-1");
+        mockMvc.perform(post("/api/public/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"lia@mail.com\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isUnauthorized());
+        final Long version = users.findById(301L).orElseThrow().getVersion();
+
+        // a repeated request is answered again, without changing the account
+        disable("closure-1", "lia@mail.com");
+        assertDisabled("closure-1");
+        assertEquals(version, users.findById(301L).orElseThrow().getVersion());
+
+        // there is nothing to disable, and it must not stop the closure
+        disable("closure-2", "nobody@mail.com");
+        assertDisabled("closure-2");
+    }
+
+    @Test
+    void accountOfALibrarianIsNotDisabled() throws Exception {
+        final User librarian = users.save(Librarian.newLibrarian("maria@mail.com", PASSWORD, "Maria Reis"));
+        disable("closure-3", "maria@mail.com");
+        assertDisabled("closure-3");
+        assertTrue(users.findById(librarian.getId()).orElseThrow().isEnabled());
+    }
+
+    @Test
     void unreadableRequestGoesToTheDeadLetterQueue() {
         rabbitTemplate.convertAndSend("LMS.readers", "READER_ACCOUNT_REQUESTED", "{\"username\":\"x@mail.com\"}");
         assertNotNull(rabbitTemplate.receive("LMS.users.reader-accounts.dlq", 10_000));
@@ -100,6 +133,18 @@ class ReaderAccountTest {
                 objectMapper.writeValueAsString(objectMapper.createObjectNode().put("userId", userId)
                         .put("username", username).put("passwordHash", new BCryptPasswordEncoder().encode(PASSWORD))
                         .put("name", name)));
+    }
+
+    private void disable(final String closureId, final String username) {
+        rabbitTemplate.convertAndSend("LMS.readers", "READER_ACCOUNT_DISABLE_REQUESTED",
+                "{\"closureId\":\"" + closureId + "\",\"username\":\"" + username + "\"}");
+    }
+
+    private void assertDisabled(final String closureId) throws IOException {
+        final Message message = rabbitTemplate.receive(ANSWERS, 10_000);
+        assertNotNull(message, "The request was not answered");
+        assertEquals("READER_ACCOUNT_DISABLED", message.getMessageProperties().getReceivedRoutingKey());
+        assertEquals(closureId, objectMapper.readTree(message.getBody()).get("closureId").asText());
     }
 
     private void assertAnswer(final String type, final long userId) throws IOException {

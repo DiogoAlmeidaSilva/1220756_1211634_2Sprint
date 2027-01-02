@@ -23,6 +23,8 @@ public class ReaderViewAMQP {
     private List<String> interestList;
     private PhotoAMQP photo;
     private ChangeStamp photoStamp = ChangeStamp.initial();
+    /** Null if it was sent by a version of the command side that did not have it. */
+    private MembershipAMQP membership;
     private Long version;
     private Long modifiedAt;
     private String modifiedBy;

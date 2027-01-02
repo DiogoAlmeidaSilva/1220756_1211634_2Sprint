@@ -35,6 +35,8 @@ public class ReaderViewMapper {
         view.setMarketingConsent(reader.isMarketingConsent());
         view.setThirdPartySharingConsent(reader.isThirdPartySharingConsent());
         view.setInterestList(reader.getInterestList());
+        view.setMembershipStatus(reader.getMembershipStatus());
+        view.setClosureRefusal(reader.getClosureRefusal());
         return view;
     }
 }

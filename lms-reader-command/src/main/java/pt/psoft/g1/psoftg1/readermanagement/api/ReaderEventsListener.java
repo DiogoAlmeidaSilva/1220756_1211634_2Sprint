@@ -11,10 +11,12 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import pt.psoft.g1.psoftg1.genremanagement.api.GenreMergedAMQP;
 import pt.psoft.g1.psoftg1.genremanagement.services.GenreMergeService;
+import pt.psoft.g1.psoftg1.readermanagement.services.MembershipService;
 import pt.psoft.g1.psoftg1.readermanagement.services.ReaderAccountService;
 import pt.psoft.g1.psoftg1.replication.ReaderReplicationService;
 import pt.psoft.g1.psoftg1.replication.seed.QueueBarrier;
 import pt.psoft.g1.psoftg1.shared.model.GenreEvents;
+import pt.psoft.g1.psoftg1.shared.model.MembershipEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.shared.model.ReaderEvents;
 
@@ -28,6 +30,7 @@ public class ReaderEventsListener {
     private final ReaderReplicationService replicationService;
     private final GenreMergeService genreMergeService;
     private final ReaderAccountService accountService;
+    private final MembershipService membershipService;
     private final QueueBarrier barrier;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -64,8 +67,22 @@ public class ReaderEventsListener {
                 final ReaderAccountResultAMQP result = objectMapper.readValue(json, ReaderAccountResultAMQP.class);
                 accountService.reject(result.userId(), result.reason());
             }
+            case MembershipEvents.CLOSURE_APPROVED -> membershipService.approveClosure(readResult(json).closureId());
+            case MembershipEvents.CLOSURE_REFUSED -> {
+                final MembershipClosureResultAMQP result = readResult(json);
+                membershipService.refuseClosure(result.closureId(), result.reason());
+            }
+            case ReaderAccountEvents.ACCOUNT_DISABLED ->
+                    membershipService.completeClosure(readResult(json).closureId());
             default -> throw new IllegalArgumentException("Unknown event type " + type);
         }
+    }
+
+    private MembershipClosureResultAMQP readResult(String json) throws JsonProcessingException {
+        final MembershipClosureResultAMQP result = objectMapper.readValue(json, MembershipClosureResultAMQP.class);
+        if (result.closureId() == null)
+            throw new IllegalArgumentException("Missing closureId");
+        return result;
     }
 
     private static AmqpRejectAndDontRequeueException reject(String type, Exception e) {

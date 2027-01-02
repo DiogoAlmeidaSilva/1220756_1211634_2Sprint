@@ -21,6 +21,8 @@ public abstract class ReaderViewMapper extends MapperInterface {
     @Mapping(target = "readerNumber", source = "readerNumber")
     @Mapping(target = "photo", expression = "java(generatePhotoUrl(readerDetails))")
     @Mapping(target = "interestList", expression = "java(mapInterestList(readerDetails.getInterestList()))")
+    @Mapping(target = "membershipStatus", source = "membership.status")
+    @Mapping(target = "closureRefusal", source = "membership.closureRefusal")
     public abstract ReaderView toReaderView(ReaderDetails readerDetails);
 
     protected String generatePhotoUrl(ReaderDetails readerDetails) {

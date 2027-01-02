@@ -67,6 +67,23 @@ public class Reader {
     @AttributeOverride(name = "modifiedBy", column = @Column(name = "PHOTO_MODIFIED_BY"))
     private ChangeStamp photoStamp;
 
+    /** Null if it is not known, which is the same as active. */
+    private String membershipStatus;
+
+    /** Why the last request to close the membership was refused, or null. */
+    private String closureRefusal;
+
+    // it changes independently of the other data
+    @Embedded
+    @AttributeOverride(name = "version", column = @Column(name = "MEMBERSHIP_VERSION"))
+    @AttributeOverride(name = "modifiedAt", column = @Column(name = "MEMBERSHIP_MODIFIED_AT"))
+    @AttributeOverride(name = "modifiedBy", column = @Column(name = "MEMBERSHIP_MODIFIED_BY"))
+    private ChangeStamp membershipStamp;
+
+    public String getMembershipStatus() {
+        return membershipStatus == null ? "ACTIVE" : membershipStatus;
+    }
+
     public Long getVersion() {
         return contentStamp.getVersion() + photoStamp.getVersion();
     }

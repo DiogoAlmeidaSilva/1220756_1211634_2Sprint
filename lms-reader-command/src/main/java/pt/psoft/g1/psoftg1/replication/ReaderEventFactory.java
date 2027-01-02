@@ -3,6 +3,7 @@ package pt.psoft.g1.psoftg1.replication;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import pt.psoft.g1.psoftg1.genremanagement.model.Genre;
+import pt.psoft.g1.psoftg1.readermanagement.api.MembershipAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.api.ReaderViewAMQP;
 import pt.psoft.g1.psoftg1.readermanagement.model.ReaderDetails;
 
@@ -30,6 +31,7 @@ public class ReaderEventFactory {
         event.setModifiedAt(reader.getContentStamp().getModifiedAt());
         event.setModifiedBy(reader.getContentStamp().getModifiedBy());
         event.setPhotoStamp(reader.getPhotoStamp());
+        event.setMembership(MembershipAMQP.from(reader.getMembership()));
         return event;
     }
 }

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import pt.psoft.g1.psoftg1.outbox.Outbox;
 import pt.psoft.g1.psoftg1.shared.model.ReaderAccountEvents;
 import pt.psoft.g1.psoftg1.shared.model.UserEvents;
+import pt.psoft.g1.psoftg1.usermanagement.api.ReaderAccountDisabledAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.api.ReaderAccountResultAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.api.UserViewAMQP;
 import pt.psoft.g1.psoftg1.usermanagement.model.User;
@@ -42,5 +43,10 @@ public class UserEventsPublisherImpl implements UserEventsPublisher {
     @Override
     public void sendReaderAccountRejected(final Long userId, final String reason) {
         outbox.add(ReaderAccountEvents.ACCOUNT_REJECTED, new ReaderAccountResultAMQP(userId, reason));
+    }
+
+    @Override
+    public void sendReaderAccountDisabled(final String closureId) {
+        outbox.add(ReaderAccountEvents.ACCOUNT_DISABLED, new ReaderAccountDisabledAMQP(closureId));
     }
 }
