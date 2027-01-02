@@ -1,0 +1,68 @@
+{
+  "consumer": {
+    "name": "user_account_disable-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReaderAccountCDCDefinitionTest.readsDisableRequest(List)"
+      },
+      "contents": {
+        "content": {
+          "accountId": 7,
+          "closureId": "closure-1",
+          "username": "ana@mail.com"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a reader account disable request",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.accountId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.closureId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.username": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "READER_ACCOUNT_DISABLE_REQUESTED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "reader_event-producer"
+  }
+}

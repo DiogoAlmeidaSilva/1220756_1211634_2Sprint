@@ -1,0 +1,98 @@
+{
+  "consumer": {
+    "name": "lending_membership_closure-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.MembershipCDCDefinitionTest.readsClosureRequest(List)"
+      },
+      "contents": {
+        "content": {
+          "closureId": "closure-1",
+          "membership": {
+            "modifiedAt": 1767000000000,
+            "modifiedBy": "readers-replica",
+            "status": "CLOSING",
+            "version": 1
+          },
+          "readerNumber": "2026/1",
+          "username": "ana@mail.com"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a membership closure request",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.closureId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.membership.modifiedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.membership.modifiedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.membership.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.readerNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.username": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "MEMBERSHIP_CLOSURE_REQUESTED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "reader_event-producer"
+  }
+}

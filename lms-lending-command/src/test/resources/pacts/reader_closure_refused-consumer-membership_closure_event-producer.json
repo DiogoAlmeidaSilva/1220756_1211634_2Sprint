@@ -1,0 +1,59 @@
+{
+  "consumer": {
+    "name": "reader_closure_refused-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.MembershipCDCDefinitionTest.readsClosureRefusal(List)"
+      },
+      "contents": {
+        "content": {
+          "closureId": "closure-1",
+          "reason": "Reader has active lendings"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a membership closure refusal",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.closureId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "MEMBERSHIP_CLOSURE_REFUSED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "membership_closure_event-producer"
+  }
+}
