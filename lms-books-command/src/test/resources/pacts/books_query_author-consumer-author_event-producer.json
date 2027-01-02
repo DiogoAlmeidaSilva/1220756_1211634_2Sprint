@@ -1,0 +1,234 @@
+{
+  "consumer": {
+    "name": "books_query_author-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.AuthorCDCDefinitionTest.readsAuthorEvents(List)"
+      },
+      "contents": {
+        "content": {
+          "authorNumber": 1,
+          "bio": "short bio",
+          "modifiedAt": 1767000000000,
+          "modifiedBy": "replica",
+          "name": "Jos\u00E9 Saramago",
+          "photo": {
+            "content": "Zm90bw==",
+            "fileName": "photo.png"
+          },
+          "photoStamp": {
+            "version": 0
+          },
+          "version": 1
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "an author created event",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.authorNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.bio": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.modifiedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.modifiedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.content": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photoStamp.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "AUTHOR_CREATED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "CDC.consumer.AuthorCDCDefinitionTest.readsAuthorEvents(List)"
+      },
+      "contents": {
+        "content": {
+          "authorNumber": 1,
+          "bio": "short bio",
+          "modifiedAt": 1767000000000,
+          "modifiedBy": "replica",
+          "name": "Jos\u00E9 Saramago",
+          "photo": {
+            "content": "Zm90bw==",
+            "fileName": "photo.png"
+          },
+          "photoStamp": {
+            "version": 0
+          },
+          "version": 1
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "an author updated event",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.authorNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.bio": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.modifiedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.modifiedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.content": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photoStamp.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "AUTHOR_UPDATED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "author_event-producer"
+  }
+}

@@ -1,0 +1,366 @@
+{
+  "consumer": {
+    "name": "reader_query_reader-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReaderCDCDefinitionTest.readsReaderEvents(List)"
+      },
+      "contents": {
+        "content": {
+          "birthDate": "2000-01-01",
+          "fullName": "Ana Silva",
+          "gdprConsent": true,
+          "interestList": [
+            "Fantasia"
+          ],
+          "marketingConsent": true,
+          "modifiedAt": 1767000000000,
+          "modifiedBy": "replica",
+          "phoneNumber": "919191919",
+          "photo": {
+            "content": "Zm90bw==",
+            "fileName": "photo.png"
+          },
+          "photoStamp": {
+            "version": 0
+          },
+          "readerNumber": "2026/1",
+          "thirdPartySharingConsent": true,
+          "username": "ana@mail.com",
+          "version": 1
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a reader created event",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.birthDate": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "\\d{4}-\\d{2}-\\d{2}"
+              }
+            ]
+          },
+          "$.fullName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.gdprConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.interestList": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.interestList[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.marketingConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.modifiedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.modifiedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.phoneNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.content": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photoStamp.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.readerNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.thirdPartySharingConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.username": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "READER_CREATED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReaderCDCDefinitionTest.readsReaderEvents(List)"
+      },
+      "contents": {
+        "content": {
+          "birthDate": "2000-01-01",
+          "fullName": "Ana Silva",
+          "gdprConsent": true,
+          "interestList": [
+            "Fantasia"
+          ],
+          "marketingConsent": true,
+          "modifiedAt": 1767000000000,
+          "modifiedBy": "replica",
+          "phoneNumber": "919191919",
+          "photo": {
+            "content": "Zm90bw==",
+            "fileName": "photo.png"
+          },
+          "photoStamp": {
+            "version": 0
+          },
+          "readerNumber": "2026/1",
+          "thirdPartySharingConsent": true,
+          "username": "ana@mail.com",
+          "version": 1
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a reader updated event",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.birthDate": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "\\d{4}-\\d{2}-\\d{2}"
+              }
+            ]
+          },
+          "$.fullName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.gdprConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.interestList": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.interestList[*]": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.marketingConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.modifiedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.modifiedBy": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.phoneNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.content": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photo.fileName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.photoStamp.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.readerNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.thirdPartySharingConsent": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.username": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "READER_UPDATED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "reader_details_event-producer"
+  }
+}

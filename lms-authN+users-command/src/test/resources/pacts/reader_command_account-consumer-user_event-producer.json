@@ -1,0 +1,91 @@
+{
+  "consumer": {
+    "name": "reader_command_account-consumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReaderCDCDefinitionTest.readsAccountAnswers(List)"
+      },
+      "contents": {
+        "content": {
+          "userId": 7
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a reader account created answer",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.userId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "READER_ACCOUNT_CREATED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "comments": {
+        "testname": "CDC.consumer.ReaderCDCDefinitionTest.readsAccountAnswers(List)"
+      },
+      "contents": {
+        "content": {
+          "reason": "Username already exists",
+          "userId": 8
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a reader account rejected answer",
+      "key": "",
+      "matchingRules": {
+        "body": {
+          "$.reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.userId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "routingKey": "READER_ACCOUNT_REJECTED"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.15"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "user_event-producer"
+  }
+}
